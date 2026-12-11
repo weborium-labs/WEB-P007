@@ -1,7 +1,7 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { apiClient } from "../api/apiClient";
-import { useAuthStore } from "../store/auth.store";
+import { apiClient } from '../api/apiClient';
+import { useAuthStore } from '../store/auth.store';
 
 /**
  * Profile data for the signed-in user (`/users/me`).
@@ -12,82 +12,79 @@ import { useAuthStore } from "../store/auth.store";
  */
 
 export interface UserProfile {
-    id: string;
-    email: string;
-    username: string;
-    role: "INTERN" | "HR" | "GPM" | "ADMIN";
-    photoUrl: string | null;
-    batchId: string | null;
-    isEmailVerified: boolean;
-    verificationStatus: string;
-    phone: string | null;
-    dob: string | null;
-    universityName: string | null;
-    createdAt: string;
-    providers: {
-        password: boolean;
-        google: boolean;
-    };
+  id: string;
+  email: string;
+  username: string;
+  role: 'INTERN' | 'HR' | 'GPM' | 'ADMIN';
+  photoUrl: string | null;
+  batchId: string | null;
+  isEmailVerified: boolean;
+  verificationStatus: string;
+  phone: string | null;
+  dob: string | null;
+  universityName: string | null;
+  createdAt: string;
+  providers: {
+    password: boolean;
+    google: boolean;
+  };
 }
 
 interface ProfileResponse {
-    data: UserProfile;
-    message: string;
+  data: UserProfile;
+  message: string;
 }
 
 export function useProfileQuery() {
-    return useQuery({
-        queryKey: ["profile"],
-        queryFn: async () => {
-            const { data } = await apiClient.get<ProfileResponse>("/users/me");
-            return data.data;
-        },
-        // The session is restored before this renders (ProtectedRoute), so
-        // the query is safe to run immediately.
-        staleTime: 60 * 1000,
-    });
+  return useQuery({
+    queryKey: ['profile'],
+    queryFn: async () => {
+      const { data } = await apiClient.get<ProfileResponse>('/users/me');
+      return data.data;
+    },
+    // The session is restored before this renders (ProtectedRoute), so
+    // the query is safe to run immediately.
+    staleTime: 60 * 1000,
+  });
 }
 
 export interface UpdateProfilePayload {
-    username?: string;
-    phone?: string;
-    dob?: string;
-    universityName?: string;
-    photoUrl?: string | null;
+  username?: string;
+  phone?: string;
+  dob?: string;
+  universityName?: string;
+  photoUrl?: string | null;
 }
 
 export function useUpdateProfileMutation() {
-    const queryClient = useQueryClient();
+  const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (payload: UpdateProfilePayload) => {
-            const { data } = await apiClient.patch<ProfileResponse>(
-                "/users/me",
-                payload,
-            );
-            return data.data;
-        },
-        onSuccess: (profile) => {
-            // Write the server's response straight into the cache: no
-            // invalidate + refetch round-trip for data we already have.
-            queryClient.setQueryData(["profile"], profile);
-        },
-    });
+  return useMutation({
+    mutationFn: async (payload: UpdateProfilePayload) => {
+      const { data } = await apiClient.patch<ProfileResponse>('/users/me', payload);
+      return data.data;
+    },
+    onSuccess: (profile) => {
+      // Write the server's response straight into the cache: no
+      // invalidate + refetch round-trip for data we already have.
+      queryClient.setQueryData(['profile'], profile);
+    },
+  });
 }
 
 export interface ChangePasswordPayload {
-    currentPassword: string;
-    newPassword: string;
-    confirmPassword: string;
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 
 export function useChangePasswordMutation() {
-    return useMutation({
-        mutationFn: async (payload: ChangePasswordPayload) => {
-            const { data } = await apiClient.post("/users/me/password", payload);
-            return data;
-        },
-    });
+  return useMutation({
+    mutationFn: async (payload: ChangePasswordPayload) => {
+      const { data } = await apiClient.post('/users/me/password', payload);
+      return data;
+    },
+  });
 }
 
 /**
@@ -100,27 +97,24 @@ export function useChangePasswordMutation() {
  * safe `link=` / `link_error=` flag — never with tokens in the URL.
  */
 export function useLinkGoogleMutation() {
-    return useMutation({
-        mutationFn: async () => {
-            const { data } = await apiClient.post<{
-                data: { state: string };
-            }>("/users/me/google/link/init");
+  return useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<{
+        data: { state: string };
+      }>('/users/me/google/link/init');
 
-            const base = (apiClient.defaults.baseURL ?? "").replace(
-                /\/+$/,
-                "",
-            );
+      const base = (apiClient.defaults.baseURL ?? '').replace(/\/+$/, '');
 
-            if (!base) {
-                throw new Error("API base URL is not configured.");
-            }
+      if (!base) {
+        throw new Error('API base URL is not configured.');
+      }
 
-            // Full browser navigation: the OAuth flow leaves the SPA.
-            window.location.href = `${base}/auth/google?state=${encodeURIComponent(data.data.state)}`;
+      // Full browser navigation: the OAuth flow leaves the SPA.
+      window.location.href = `${base}/auth/google?state=${encodeURIComponent(data.data.state)}`;
 
-            return data.data;
-        },
-    });
+      return data.data;
+    },
+  });
 }
 
 /**
@@ -132,26 +126,23 @@ export function useLinkGoogleMutation() {
  * same rule as the profile update mutation.
  */
 export interface SetPasswordPayload {
-    email: string;
-    password: string;
-    confirmPassword: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
 }
 
 export function useSetupPasswordMutation() {
-    const queryClient = useQueryClient();
+  const queryClient = useQueryClient();
 
-    return useMutation({
-        mutationFn: async (payload: SetPasswordPayload) => {
-            const { data } = await apiClient.post<ProfileResponse>(
-                "/users/me/password/setup",
-                payload,
-            );
-            return data.data;
-        },
-        onSuccess: (profile) => {
-            queryClient.setQueryData(["profile"], profile);
-        },
-    });
+  return useMutation({
+    mutationFn: async (payload: SetPasswordPayload) => {
+      const { data } = await apiClient.post<ProfileResponse>('/users/me/password/setup', payload);
+      return data.data;
+    },
+    onSuccess: (profile) => {
+      queryClient.setQueryData(['profile'], profile);
+    },
+  });
 }
 
 /**
@@ -159,24 +150,24 @@ export function useSetupPasswordMutation() {
  * photo URL shown in the top bar) without a second network round-trip.
  */
 export function useSyncAuthUser() {
-    const setAuth = useAuthStore((s) => s.setAuth);
-    const accessToken = useAuthStore((s) => s.accessToken);
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const accessToken = useAuthStore((s) => s.accessToken);
 
-    return (profile: UserProfile) => {
-        if (!accessToken) return;
+  return (profile: UserProfile) => {
+    if (!accessToken) return;
 
-        setAuth(
-            {
-                id: profile.id,
-                email: profile.email,
-                username: profile.username,
-                role: profile.role,
-                photoUrl: profile.photoUrl,
-                batchId: profile.batchId,
-                isEmailVerified: profile.isEmailVerified,
-                verificationStatus: profile.verificationStatus,
-            },
-            accessToken,
-        );
-    };
+    setAuth(
+      {
+        id: profile.id,
+        email: profile.email,
+        username: profile.username,
+        role: profile.role,
+        photoUrl: profile.photoUrl,
+        batchId: profile.batchId,
+        isEmailVerified: profile.isEmailVerified,
+        verificationStatus: profile.verificationStatus,
+      },
+      accessToken,
+    );
+  };
 }

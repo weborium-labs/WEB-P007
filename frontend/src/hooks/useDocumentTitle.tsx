@@ -1,17 +1,17 @@
 import { useEffect, useRef } from 'react';
 
 export function useDocumentTitle(title: string, retainOnUnmount = false) {
-    const defaultTitle = useRef(document.title);
+  const defaultTitle = useRef(document.title);
 
-    useEffect(() => {
-        document.title = `${title} | IMS Weborium Labs`;
-    }, [title]);
+  useEffect(() => {
+    document.title = `${title} | IMS Weborium Labs`;
+  }, [title]);
 
-    useEffect(() => {
-        return () => {
-            if (!retainOnUnmount) {
-                document.title = defaultTitle.current;
-            }
-        };
-    }, [retainOnUnmount]);
+  useEffect(() => {
+    return () => {
+      if (!retainOnUnmount) {
+        document.title = defaultTitle.current;
+      }
+    };
+  }, [retainOnUnmount]);
 }

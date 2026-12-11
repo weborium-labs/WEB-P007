@@ -23,23 +23,23 @@ export const normalizeUsername = (value: string): string => value.trim();
  * @returns the first failing rule's message, or `null` when the value is valid.
  */
 export const validateUsername = (value: string): string | null => {
-    const username = normalizeUsername(value);
+  const username = normalizeUsername(value);
 
-    if (username.length === 0) {
-        return "Username is required.";
-    }
+  if (username.length === 0) {
+    return 'Username is required.';
+  }
 
-    if (username.length < USERNAME_MIN_LENGTH) {
-        return `Username must be at least ${USERNAME_MIN_LENGTH} characters.`;
-    }
+  if (username.length < USERNAME_MIN_LENGTH) {
+    return `Username must be at least ${USERNAME_MIN_LENGTH} characters.`;
+  }
 
-    if (username.length > USERNAME_MAX_LENGTH) {
-        return `Username cannot exceed ${USERNAME_MAX_LENGTH} characters.`;
-    }
+  if (username.length > USERNAME_MAX_LENGTH) {
+    return `Username cannot exceed ${USERNAME_MAX_LENGTH} characters.`;
+  }
 
-    if (!USERNAME_PATTERN.test(username)) {
-        return "Username can only contain letters, numbers, dots, underscores, or hyphens.";
-    }
+  if (!USERNAME_PATTERN.test(username)) {
+    return 'Username can only contain letters, numbers, dots, underscores, or hyphens.';
+  }
 
-    return null;
+  return null;
 };

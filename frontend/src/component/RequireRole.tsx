@@ -1,11 +1,11 @@
-import { Navigate, Outlet } from "react-router-dom";
+import { Navigate, Outlet } from 'react-router-dom';
 
-import { useAuthStore } from "../store/auth.store";
-import type { UserRole } from "../lib/admin.schemas";
+import { useAuthStore } from '../store/auth.store';
+import type { UserRole } from '../lib/admin.schemas';
 
 interface RequireRoleProps {
-    /** Roles allowed through; everyone else is sent to their own dashboard. */
-    roles: readonly UserRole[];
+  /** Roles allowed through; everyone else is sent to their own dashboard. */
+  roles: readonly UserRole[];
 }
 
 /**
@@ -19,20 +19,20 @@ interface RequireRoleProps {
  * Non-admins land on `/dashboard`, which resolves to their own role's page.
  */
 export function RequireRole({ roles }: RequireRoleProps) {
-    const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
-    const role = useAuthStore((s) => s.user?.role);
+  const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
+  const role = useAuthStore((s) => s.user?.role);
 
-    if (isBootstrapping) {
-        return (
-            <div className="flex min-h-screen items-center justify-center bg-canvas">
-                <span className="h-7 w-7 animate-spin rounded-full border-2 border-brand border-r-transparent" />
-            </div>
-        );
-    }
+  if (isBootstrapping) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-canvas">
+        <span className="h-7 w-7 animate-spin rounded-full border-2 border-brand border-r-transparent" />
+      </div>
+    );
+  }
 
-    if (!role || !roles.includes(role)) {
-        return <Navigate to="/dashboard" replace />;
-    }
+  if (!role || !roles.includes(role)) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
-    return <Outlet />;
+  return <Outlet />;
 }

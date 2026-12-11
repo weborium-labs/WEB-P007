@@ -1,15 +1,15 @@
-import { useNavigate } from "react-router-dom";
-import { useDocumentTitle } from "../../../hooks/useDocumentTitle";
-import { useLogoutMutation } from "../../../hooks/useAuthMutations";
-import { isOnboardingComplete } from "../../../lib/onboarding";
-import { useAuthStore } from "../../../store/auth.store";
-import OnboardingCard from "../../../component/onboarding/OnboardingCard";
-import ChatsPanel from "../../../component/intern-dashboard/ChatsPanel";
-import OverviewStats from "../../../component/intern-dashboard/OverviewStats";
-import Salutation from "../../../component/intern-dashboard/Salutation";
-import TasksSection from "../../../component/intern-dashboard/TaskSection";
-import TopBar from "../../../component/intern-dashboard/Topbar";
-import { CHATS, INTERN_NAME, INTERNSHIP_OPTIONS, OVERVIEW_STATS, TASKS } from "../../../data/intern-dashboard.data";
+import { useNavigate } from 'react-router-dom';
+import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
+import { useLogoutMutation } from '../../../hooks/useAuthMutations';
+import { isOnboardingComplete } from '../../../lib/onboarding';
+import { useAuthStore } from '../../../store/auth.store';
+import OnboardingCard from '../../../component/onboarding/OnboardingCard';
+import ChatsPanel from '../../../component/intern-dashboard/ChatsPanel';
+import OverviewStats from '../../../component/intern-dashboard/OverviewStats';
+import Salutation from '../../../component/intern-dashboard/Salutation';
+import TasksSection from '../../../component/intern-dashboard/TaskSection';
+import TopBar from '../../../component/intern-dashboard/Topbar';
+import { CHATS, INTERN_NAME, INTERNSHIP_OPTIONS, OVERVIEW_STATS, TASKS } from '../../../data/intern-dashboard.data';
 
 /**
  * Layout is driven by container queries (not viewport breakpoints), so toggling
@@ -17,7 +17,7 @@ import { CHATS, INTERN_NAME, INTERNSHIP_OPTIONS, OVERVIEW_STATS, TASKS } from ".
  * Requires Tailwind CSS v4 (`@container`, `@min-[…]`).
  */
 const InternDashBoard = () => {
-  useDocumentTitle("Intern Dashboard");
+  useDocumentTitle('Intern Dashboard');
   const navigate = useNavigate();
   const logoutMutation = useLogoutMutation();
   const verificationStatus = useAuthStore((s) => s.user?.verificationStatus);
@@ -34,11 +34,11 @@ const InternDashBoard = () => {
       // failed network call still ends in a clean logged-out state.
     }
 
-    navigate("/auth/login", { replace: true });
+    navigate('/auth/login', { replace: true });
   };
 
   const handleViewProfile = () => {
-    navigate("/profile");
+    navigate('/profile');
   };
 
   return (
