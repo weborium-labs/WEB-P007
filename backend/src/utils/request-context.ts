@@ -1,11 +1,11 @@
-import { AsyncLocalStorage } from "node:async_hooks";
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 interface RequestContext {
-    requestId: string;
+  requestId: string;
 }
 
 export const requestContext = new AsyncLocalStorage<RequestContext>();
 
 export function getRequestId(): string | undefined {
-    return requestContext.getStore()?.requestId;
+  return requestContext.getStore()?.requestId;
 }

@@ -1,19 +1,12 @@
-import bcrypt from "bcryptjs";
+import bcrypt from 'bcryptjs';
 
-import { Prisma, type User } from "../generated/prisma/client.js";
-import { prisma } from "../lib/prisma.js";
-import { ApiError } from "../utils/ApiError.js";
-import { emailService } from "./email.service.js";
-import {
-    getSigninMethodAddedEmailTemplate,
-    getUsernameChangedEmailTemplate,
-} from "../utils/emailTemplates.js";
-import { toPublicUser } from "./auth.service.js";
-import type {
-    ChangePasswordInput,
-    SetPasswordInput,
-    UpdateProfileInput,
-} from "../validators/user.validator.js";
+import { Prisma, type User } from '../generated/prisma/client.js';
+import { prisma } from '../lib/prisma.js';
+import { ApiError } from '../utils/ApiError.js';
+import { emailService } from './email.service.js';
+import { getSigninMethodAddedEmailTemplate, getUsernameChangedEmailTemplate } from '../utils/emailTemplates.js';
+import { toPublicUser } from './auth.service.js';
+import type { ChangePasswordInput, SetPasswordInput, UpdateProfileInput } from '../validators/user.validator.js';
 
 /**
  * Profile services for the signed-in user.
@@ -26,37 +19,37 @@ import type {
  */
 
 export interface UserProfile extends ReturnType<typeof toPublicUser> {
-    phone: string | null;
-    dob: string | null;
-    universityName: string | null;
-    createdAt: Date;
-    providers: {
-        password: boolean;
-        google: boolean;
-    };
+  phone: string | null;
+  dob: string | null;
+  universityName: string | null;
+  createdAt: Date;
+  providers: {
+    password: boolean;
+    google: boolean;
+  };
 }
 
 export const buildUserProfile = (user: User): UserProfile => ({
-    ...toPublicUser(user),
-    phone: user.phone,
-    dob: user.dob,
-    universityName: user.universityName,
-    createdAt: user.createdAt,
-    providers: {
-        password: user.password !== null,
-        google: user.googleId !== null,
-    },
+  ...toPublicUser(user),
+  phone: user.phone,
+  dob: user.dob,
+  universityName: user.universityName,
+  createdAt: user.createdAt,
+  providers: {
+    password: user.password !== null,
+    google: user.googleId !== null,
+  },
 });
 
 /** Loads the caller's full profile row (404 only if the session user vanished). */
 export const getProfile = async (userId: string): Promise<UserProfile> => {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+  const user = await prisma.user.findUnique({ where: { id: userId } });
 
-    if (!user) {
-        throw new ApiError(404, "Account not found.");
-    }
+  if (!user) {
+    throw new ApiError(404, 'Account not found.');
+  }
 
-    return buildUserProfile(user);
+  return buildUserProfile(user);
 };
 
 /**
@@ -67,46 +60,40 @@ export const getProfile = async (userId: string): Promise<UserProfile> => {
  * instead of the classic `meta.target`. Both shapes are handled so the caller can
  * distinguish the username indexes from any other unique violation.
  */
-const uniqueIndexFromError = (error: {
-    meta?: unknown;
-}): string | undefined => {
-    const meta = error.meta as
-        | {
-              target?: unknown;
-              driverAdapterError?: {
-                  cause?: { constraint?: { index?: unknown } };
-              };
-          }
-        | undefined;
+const uniqueIndexFromError = (error: { meta?: unknown }): string | undefined => {
+  const meta = error.meta as
+    | {
+        target?: unknown;
+        driverAdapterError?: {
+          cause?: { constraint?: { index?: unknown } };
+        };
+      }
+    | undefined;
 
-    const adapterIndex =
-        meta?.driverAdapterError?.cause?.constraint?.index;
-    if (typeof adapterIndex === "string") return adapterIndex;
+  const adapterIndex = meta?.driverAdapterError?.cause?.constraint?.index;
+  if (typeof adapterIndex === 'string') return adapterIndex;
 
-    const target = meta?.target;
-    if (typeof target === "string") return target;
-    if (Array.isArray(target)) {
-        return target.filter((entry): entry is string => typeof entry === "string").join(",");
-    }
+  const target = meta?.target;
+  if (typeof target === 'string') return target;
+  if (Array.isArray(target)) {
+    return target.filter((entry): entry is string => typeof entry === 'string').join(',');
+  }
 
-    return undefined;
+  return undefined;
 };
 
 /** True only for a unique violation caused by a username index. */
 const isUsernameConflict = (error: unknown): boolean => {
-    if (
-        !(error instanceof Prisma.PrismaClientKnownRequestError) ||
-        error.code !== "P2002"
-    ) {
-        return false;
-    }
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
 
-    const index = uniqueIndexFromError(error);
+  const index = uniqueIndexFromError(error);
 
-    // Both `User_username_key` (exact) and `User_username_lower_key`
-    // (case-insensitive) are username indexes. Anything else — an unrelated
-    // constraint — must keep flowing to the generic error handler.
-    return index !== undefined && /username/i.test(index);
+  // Both `User_username_key` (exact) and `User_username_lower_key`
+  // (case-insensitive) are username indexes. Anything else — an unrelated
+  // constraint — must keep flowing to the generic error handler.
+  return index !== undefined && /username/i.test(index);
 };
 
 /**
@@ -118,77 +105,67 @@ const isUsernameConflict = (error: unknown): boolean => {
  * preceding SELECT — that would be a time-of-check/time-of-use race under
  * concurrent claims of the same name.
  */
-export const updateProfile = async (
-    userId: string,
-    input: UpdateProfileInput,
-): Promise<UserProfile> => {
-    const data: {
-        username?: string;
-        phone?: string;
-        dob?: string;
-        universityName?: string;
-        photoUrl?: string | null;
-    } = {};
+export const updateProfile = async (userId: string, input: UpdateProfileInput): Promise<UserProfile> => {
+  const data: {
+    username?: string;
+    phone?: string;
+    dob?: string;
+    universityName?: string;
+    photoUrl?: string | null;
+  } = {};
 
-    if (input.username !== undefined) data.username = input.username;
-    if (input.phone !== undefined) data.phone = input.phone;
-    if (input.dob !== undefined) data.dob = input.dob;
-    if (input.universityName !== undefined) {
-        data.universityName = input.universityName;
-    }
-    if (input.photoUrl !== undefined) data.photoUrl = input.photoUrl;
+  if (input.username !== undefined) data.username = input.username;
+  if (input.phone !== undefined) data.phone = input.phone;
+  if (input.dob !== undefined) data.dob = input.dob;
+  if (input.universityName !== undefined) {
+    data.universityName = input.universityName;
+  }
+  if (input.photoUrl !== undefined) data.photoUrl = input.photoUrl;
 
-    // A username change is confirmed by email, and the UPDATE below overwrites
-    // the old value — so it is read only on the path that can actually change
-    // it. The read is advisory (display only), never an availability check.
-    const previousUsername =
-        input.username !== undefined
-            ? (
-                  await prisma.user.findUnique({
-                      where: { id: userId },
-                      select: { username: true },
-                  })
-              )?.username
-            : undefined;
-
-    try {
-        const user = await prisma.user.update({
+  // A username change is confirmed by email, and the UPDATE below overwrites
+  // the old value — so it is read only on the path that can actually change
+  // it. The read is advisory (display only), never an availability check.
+  const previousUsername =
+    input.username !== undefined
+      ? (
+          await prisma.user.findUnique({
             where: { id: userId },
-            data,
-        });
+            select: { username: true },
+          })
+        )?.username
+      : undefined;
 
-        // Confirmation email is fire-and-forget: a mail hiccup must never fail
-        // an otherwise successful profile update (same rule as the welcome mail).
-        if (
-            previousUsername !== undefined &&
-            previousUsername !== user.username
-        ) {
-            emailService
-                .sendEmail(
-                    user.email,
-                    "Your Weborium Labs username was changed",
-                    getUsernameChangedEmailTemplate({
-                        previousUsername,
-                        newUsername: user.username,
-                    }),
-                )
-                .catch((err) =>
-                    console.error("[Username Changed Email Error]:", err),
-                );
-        }
+  try {
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data,
+    });
 
-        return buildUserProfile(user);
-    } catch (error) {
-        // A conflict is only mapped to USERNAME_TAKEN when a username was part
-        // of this write *and* the failing index is a username index.
-        if (input.username !== undefined && isUsernameConflict(error)) {
-            throw new ApiError(409, "This username is already taken.", [
-                { code: "USERNAME_TAKEN", field: "username" },
-            ]);
-        }
-
-        throw error;
+    // Confirmation email is fire-and-forget: a mail hiccup must never fail
+    // an otherwise successful profile update (same rule as the welcome mail).
+    if (previousUsername !== undefined && previousUsername !== user.username) {
+      emailService
+        .sendEmail(
+          user.email,
+          'Your Weborium Labs username was changed',
+          getUsernameChangedEmailTemplate({
+            previousUsername,
+            newUsername: user.username,
+          }),
+        )
+        .catch((err) => console.error('[Username Changed Email Error]:', err));
     }
+
+    return buildUserProfile(user);
+  } catch (error) {
+    // A conflict is only mapped to USERNAME_TAKEN when a username was part
+    // of this write *and* the failing index is a username index.
+    if (input.username !== undefined && isUsernameConflict(error)) {
+      throw new ApiError(409, 'This username is already taken.', [{ code: 'USERNAME_TAKEN', field: 'username' }]);
+    }
+
+    throw error;
+  }
 };
 
 /**
@@ -199,26 +176,22 @@ export const updateProfile = async (
  * round-trip. The callback re-checks everything server-side anyway.
  */
 export const assertGoogleLinkable = async (userId: string): Promise<void> => {
-    const user = await prisma.user.findUnique({
-        where: { id: userId },
-        select: { id: true, googleId: true, activeStatus: true },
-    });
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, googleId: true, activeStatus: true },
+  });
 
-    if (!user) {
-        throw new ApiError(401, "Invalid session.");
-    }
+  if (!user) {
+    throw new ApiError(401, 'Invalid session.');
+  }
 
-    if (!user.activeStatus) {
-        throw new ApiError(403, "Your account is inactive.", [
-            { code: "ACCOUNT_INACTIVE" },
-        ]);
-    }
+  if (!user.activeStatus) {
+    throw new ApiError(403, 'Your account is inactive.', [{ code: 'ACCOUNT_INACTIVE' }]);
+  }
 
-    if (user.googleId !== null) {
-        throw new ApiError(409, "A Google account is already linked.", [
-            { code: "ALREADY_LINKED" },
-        ]);
-    }
+  if (user.googleId !== null) {
+    throw new ApiError(409, 'A Google account is already linked.', [{ code: 'ALREADY_LINKED' }]);
+  }
 };
 
 /**
@@ -228,43 +201,33 @@ export const assertGoogleLinkable = async (userId: string): Promise<void> => {
  * credentials through the password-reset flow, not by guessing a "current"
  * password they never had.
  */
-export const changePassword = async (
-    userId: string,
-    input: ChangePasswordInput,
-): Promise<void> => {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+export const changePassword = async (userId: string, input: ChangePasswordInput): Promise<void> => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
 
-    if (!user) {
-        throw new ApiError(404, "Account not found.");
-    }
+  if (!user) {
+    throw new ApiError(404, 'Account not found.');
+  }
 
-    if (!user.password) {
-        throw new ApiError(
-            400,
-            "This account signs in with Google. Use Google to manage your credentials.",
-            [{ code: "PASSWORD_NOT_SET" }],
-        );
-    }
+  if (!user.password) {
+    throw new ApiError(400, 'This account signs in with Google. Use Google to manage your credentials.', [
+      { code: 'PASSWORD_NOT_SET' },
+    ]);
+  }
 
-    const isCurrentValid = await bcrypt.compare(
-        input.currentPassword,
-        user.password,
-    );
+  const isCurrentValid = await bcrypt.compare(input.currentPassword, user.password);
 
-    if (!isCurrentValid) {
-        // Deliberately generic: never reveals whether the account exists or
-        // which field was wrong.
-        throw new ApiError(400, "Current password is incorrect.", [
-            { code: "CURRENT_PASSWORD_INVALID" },
-        ]);
-    }
+  if (!isCurrentValid) {
+    // Deliberately generic: never reveals whether the account exists or
+    // which field was wrong.
+    throw new ApiError(400, 'Current password is incorrect.', [{ code: 'CURRENT_PASSWORD_INVALID' }]);
+  }
 
-    const hashedPassword = await bcrypt.hash(input.newPassword, 12);
+  const hashedPassword = await bcrypt.hash(input.newPassword, 12);
 
-    await prisma.user.update({
-        where: { id: userId },
-        data: { password: hashedPassword },
-    });
+  await prisma.user.update({
+    where: { id: userId },
+    data: { password: hashedPassword },
+  });
 };
 
 /**
@@ -281,54 +244,41 @@ export const changePassword = async (
  * On success a "new sign-in method" confirmation email is sent fire-and-forget
  * (a mail hiccup must not roll back the credential write).
  */
-export const setPassword = async (
-    userId: string,
-    input: SetPasswordInput,
-): Promise<UserProfile> => {
-    const user = await prisma.user.findUnique({ where: { id: userId } });
+export const setPassword = async (userId: string, input: SetPasswordInput): Promise<UserProfile> => {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
 
-    if (!user) {
-        throw new ApiError(404, "Account not found.");
-    }
+  if (!user) {
+    throw new ApiError(404, 'Account not found.');
+  }
 
-    if (user.password !== null) {
-        throw new ApiError(
-            409,
-            "A password is already set for this account.",
-            [{ code: "PASSWORD_ALREADY_SET" }],
-        );
-    }
+  if (user.password !== null) {
+    throw new ApiError(409, 'A password is already set for this account.', [{ code: 'PASSWORD_ALREADY_SET' }]);
+  }
 
-    if (user.googleId === null) {
-        throw new ApiError(
-            400,
-            "Only Google-linked accounts can set a password here.",
-            [{ code: "PASSWORD_SETUP_NOT_AVAILABLE" }],
-        );
-    }
+  if (user.googleId === null) {
+    throw new ApiError(400, 'Only Google-linked accounts can set a password here.', [
+      { code: 'PASSWORD_SETUP_NOT_AVAILABLE' },
+    ]);
+  }
 
-    if (user.email.toLowerCase() !== input.email) {
-        throw new ApiError(400, "Email does not match this account.", [
-            { code: "EMAIL_MISMATCH" },
-        ]);
-    }
+  if (user.email.toLowerCase() !== input.email) {
+    throw new ApiError(400, 'Email does not match this account.', [{ code: 'EMAIL_MISMATCH' }]);
+  }
 
-    const hashedPassword = await bcrypt.hash(input.password, 12);
+  const hashedPassword = await bcrypt.hash(input.password, 12);
 
-    const updatedUser = await prisma.user.update({
-        where: { id: userId },
-        data: { password: hashedPassword },
-    });
+  const updatedUser = await prisma.user.update({
+    where: { id: userId },
+    data: { password: hashedPassword },
+  });
 
-    emailService
-        .sendEmail(
-            user.email,
-            "A new sign-in method was added to your account",
-            getSigninMethodAddedEmailTemplate({ username: user.username }),
-        )
-        .catch((err) =>
-            console.error("[Sign-in Method Added Email Error]:", err),
-        );
+  emailService
+    .sendEmail(
+      user.email,
+      'A new sign-in method was added to your account',
+      getSigninMethodAddedEmailTemplate({ username: user.username }),
+    )
+    .catch((err) => console.error('[Sign-in Method Added Email Error]:', err));
 
-    return buildUserProfile(updatedUser);
+  return buildUserProfile(updatedUser);
 };

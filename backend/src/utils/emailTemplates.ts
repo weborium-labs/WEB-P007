@@ -1,9 +1,9 @@
-import { env } from "../config/env.js";
+import { env } from '../config/env.js';
 
-const FRONTEND_URL = (env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+const FRONTEND_URL = (env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
 
 function baseLayout(content: string): string {
-    return `
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -58,31 +58,28 @@ function baseLayout(content: string): string {
 }
 
 function renderOtpBoxes(otp: string): string {
-    const digits = otp.split("");
-    return `
+  const digits = otp.split('');
+  return `
     <table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" style="margin:24px auto;">
       <tr>
         ${digits
-            .map(
-                (digit) => `
+          .map(
+            (digit) => `
           <td style="padding:0 6px;">
             <div style="width:48px;height:54px;line-height:54px;text-align:center;background-color:#F1F3F6;border:1px solid #E2E6EC;border-radius:12px;font-family:'Courier New',Courier,monospace;font-size:22px;font-weight:700;color:#141B2A;">
               ${digit}
             </div>
           </td>
         `,
-            )
-            .join("")}
+          )
+          .join('')}
       </tr>
     </table>
   `;
 }
 
-export function getSignupOtpEmailTemplate(params: {
-    username: string;
-    otp: string;
-}): string {
-    return baseLayout(`
+export function getSignupOtpEmailTemplate(params: { username: string; otp: string }): string {
+  return baseLayout(`
     <h1 style="margin:0;text-align:center;font-size:21px;font-weight:700;letter-spacing:-0.02em;color:#141B2A;">
       Verify your email address
     </h1>
@@ -104,11 +101,8 @@ export function getSignupOtpEmailTemplate(params: {
   `);
 }
 
-export function getPasswordResetOtpEmailTemplate(params: {
-    username: string;
-    otp: string;
-}): string {
-    return baseLayout(`
+export function getPasswordResetOtpEmailTemplate(params: { username: string; otp: string }): string {
+  return baseLayout(`
     <h1 style="margin:0;text-align:center;font-size:21px;font-weight:700;letter-spacing:-0.02em;color:#141B2A;">
       Reset your password
     </h1>
@@ -130,12 +124,10 @@ export function getPasswordResetOtpEmailTemplate(params: {
   `);
 }
 
-export function getSigninMethodAddedEmailTemplate(params: {
-    username: string;
-}): string {
-    const loginLink = `${FRONTEND_URL}/login`;
+export function getSigninMethodAddedEmailTemplate(params: { username: string }): string {
+  const loginLink = `${FRONTEND_URL}/login`;
 
-    return baseLayout(`
+  return baseLayout(`
     <div style="text-align:center;">
       <span style="display:inline-block;padding:5px 12px;background-color:#ECFDF5;color:#2EAD79;border-radius:999px;font-size:12px;font-weight:600;">
         ✓ Sign-in method added
@@ -171,13 +163,10 @@ export function getSigninMethodAddedEmailTemplate(params: {
   `);
 }
 
-export function getUsernameChangedEmailTemplate(params: {
-    previousUsername: string;
-    newUsername: string;
-}): string {
-    const profileLink = `${FRONTEND_URL}/profile`;
+export function getUsernameChangedEmailTemplate(params: { previousUsername: string; newUsername: string }): string {
+  const profileLink = `${FRONTEND_URL}/profile`;
 
-    return baseLayout(`
+  return baseLayout(`
     <div style="text-align:center;">
       <span style="display:inline-block;padding:5px 12px;background-color:#EFF4FF;color:#2862F4;border-radius:999px;font-size:12px;font-weight:600;">
         Username updated
@@ -209,13 +198,10 @@ export function getUsernameChangedEmailTemplate(params: {
   `);
 }
 
-export function getWelcomeEmailTemplate(params: {
-    username: string;
-    role: string;
-}): string {
-    const loginLink = `${FRONTEND_URL}/login`;
+export function getWelcomeEmailTemplate(params: { username: string; role: string }): string {
+  const loginLink = `${FRONTEND_URL}/login`;
 
-    return baseLayout(`
+  return baseLayout(`
     <div style="text-align:center;">
       <span style="display:inline-block;padding:5px 12px;background-color:#ECFDF5;color:#2EAD79;border-radius:999px;font-size:12px;font-weight:600;">
         ✓ Email Verified

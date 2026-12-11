@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 /**
  * Username rules shared by signup and profile editing.
@@ -10,14 +10,11 @@ import { z } from "zod";
  * PostgreSQL — never by a client-side availability lookup.
  */
 export const usernameSchema = z
-    .string("Username is required.")
-    .trim()
-    // `.min(1)` after `.trim()` gives a precise message for empty / whitespace
-    // input; `.min(3)` still owns the real lower bound.
-    .min(1, "Username is required.")
-    .min(3, "Username must be at least 3 characters.")
-    .max(30, "Username cannot exceed 30 characters.")
-    .regex(
-        /^[a-zA-Z0-9._-]+$/,
-        "Username can only contain letters, numbers, dots, underscores, or hyphens.",
-    );
+  .string('Username is required.')
+  .trim()
+  // `.min(1)` after `.trim()` gives a precise message for empty / whitespace
+  // input; `.min(3)` still owns the real lower bound.
+  .min(1, 'Username is required.')
+  .min(3, 'Username must be at least 3 characters.')
+  .max(30, 'Username cannot exceed 30 characters.')
+  .regex(/^[a-zA-Z0-9._-]+$/, 'Username can only contain letters, numbers, dots, underscores, or hyphens.');

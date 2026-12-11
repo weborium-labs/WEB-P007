@@ -1,7 +1,7 @@
 import type { BatchPreview, Chat, InternshipOption, OnboardingDocument, OverviewStat, Task } from "../types/types";
 
 /** Placeholder data — replace with API responses. */
-export const INTERN_NAME = "Divyesh Moraniya";
+export const INTERN_NAME = "John Doe";
 
 export const INTERNSHIP_OPTIONS: readonly InternshipOption[] = [
     { id: "internship-1", institute: "IISPPR", batch: "B-Jan7:Jul7" },
