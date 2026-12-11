@@ -3,53 +3,43 @@ import {
     useRef,
     useState,
     type FormEvent,
-    type KeyboardEvent as ReactKeyboardEvent,
     type ReactNode,
 } from "react";
 import { useNavigate } from "react-router-dom";
-import Button from "../component/Button";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import {
+    ActivityFeature,
+    AdminDashboardScreen,
+    AttendanceScreen,
+    DocumentsFeature,
+    InternDashboardScreen,
+    ScoreFeature,
+    TasksScreen,
+    TeamsScreen,
+    TicketsFeature,
+} from "../component/landing/ProductVisuals";
+import "./landing.css";
 
 /* ==========================================================================
    IMS by Weborium Labs: product landing page (WEB-P007)
 
-   Design tokens are read from the existing Signup, Login and Button code:
-   - Dark brand panel  #020407          - Page surface   #F7F8FA
-   - Primary blue      #2862F4 (hover #1F55DC, active #194BCB)
-   - Ink               #141B2A          - Body text      #536078 / #647087
-   - Placeholder       #98A2B3          - Borders        #E8EBF0 / #EEF0F3
-   - Fill              #F1F3F6          - Success #2EAD79, Warning #D99127,
-                                          Danger #D94A4A / #C33F45
+   Visual system: DESIGN.md (Apple design analysis) — edge-to-edge tiles
+   alternating white / parchment / near-black, SF Pro Display headlines with
+   negative tracking, a single Action Blue (#0066cc) accent, pill CTAs, and
+   exactly one shadow reserved for product renders. All styling lives in
+   `./landing.css`, scoped under `.ims-landing`, so authenticated dashboards
+   and auth pages are untouched.
 
    Environment variables (all optional):
    - VITE_SITE_URL                       canonical origin, e.g. https://ims.weborium.com
    - VITE_GOOGLE_SITE_VERIFICATION       token from Google Search Console
-   - VITE_WAITLIST_ENDPOINT              POST endpoint that receives { email, role }
    - VITE_CONTACT_EMAIL                  fallback mailbox shown on form errors
    ========================================================================== */
 
-const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
-
-const GRADIENT_SIGNUP = "https://i.ibb.co/6cmHPkyt/register-gradient.jpg";
-const GRADIENT_LOGIN = "https://i.ibb.co/KzGxT2Pj/login-gradient.jpg";
-
-/* Named text styles from the visual system, written once and reused. */
-const T = {
-    heading1: "text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl",
-    heading2: "text-3xl font-semibold tracking-[-0.03em] text-balance sm:text-4xl lg:text-5xl",
-    heading3: "text-2xl font-semibold tracking-[-0.025em] text-balance sm:text-3xl lg:text-4xl",
-    heading5: "text-2xl font-semibold tracking-[-0.02em] text-balance",
-    heading6: "text-xl font-semibold tracking-[-0.02em] text-balance",
-    title2: "text-lg font-medium tracking-[-0.01em]",
-    title3: "text-base font-medium",
-    title4: "text-sm font-medium",
-    body3: "text-base font-normal text-pretty",
-    body6: "text-sm font-normal text-pretty",
-    caption3: "text-xs font-semibold",
-    caption4: "text-xs font-medium",
-    caption5: "text-xs font-normal",
-    mono: "font-mono text-xs font-medium tracking-[0.02em]",
-} as const;
+const SITE_NAME = "IMS by Weborium Labs";
+const SEO_TITLE = "IMS by Weborium Labs | Internship management software";
+const SEO_DESCRIPTION =
+    "IMS is the internship management system from Weborium Labs. Run batches, teams, document checks, tasks, attendance, leave, scores and tickets in one place. Launching soon.";
 
 const cn = (...parts: Array<string | false | null | undefined>) =>
     parts.filter(Boolean).join(" ");
@@ -58,338 +48,97 @@ const cn = (...parts: Array<string | false | null | undefined>) =>
    Content
    ========================================================================== */
 
-const SITE_NAME = "IMS by Weborium Labs";
-const SEO_TITLE = "IMS by Weborium Labs | Internship management software";
-const SEO_DESCRIPTION =
-    "IMS is the internship management system from Weborium Labs. Run batches, teams, document checks, tasks, attendance, leave, scores and tickets in one place. Launching soon.";
-
 const NAV_LINKS = [
     { id: "features", label: "Features" },
-    { id: "roles", label: "Roles" },
-    { id: "how-it-works", label: "How it works" },
-    { id: "security", label: "Security" },
-    { id: "faq", label: "FAQ" },
+    { id: "how-it-works", label: "How It Works" },
 ] as const;
 
-type IconName =
-    | "arrow" | "check" | "plus" | "user" | "users" | "shield" | "file" | "calendar"
-    | "chat" | "tasks" | "clock" | "chart" | "ticket" | "score" | "layers" | "lock"
-    | "mail" | "close" | "chevron" | "pulse";
-
-const ICON_PATHS: Record<IconName, string> = {
-    arrow: "M17 17V7H7M17 7L7 17",
-    check: "M5 12.5l4.5 4.5L19 7.5",
-    plus: "M12 5v14M5 12h14",
-    user: "M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-3.3 3.6-6 8-6s8 2.7 8 6",
-    users: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2.5 19.5c0-3 2.9-5 6.5-5s6.5 2 6.5 5M16 4.4a3.5 3.5 0 010 6.7M18 14.8c2 .6 3.5 2 3.5 4.2",
-    shield: "M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6l7-3zM9 12l2.2 2.2L15.5 10",
-    file: "M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6",
-    calendar: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
-    chat: "M4 5h16v11H9l-5 4z",
-    tasks: "M9 6h11M9 12h11M9 18h11M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2",
-    clock: "M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2",
-    chart: "M4 20V11M10 20V4M16 20v-6M3 20h18",
-    ticket: "M3 9V6h18v3a3 3 0 000 6v3H3v-3a3 3 0 000-6zM14 6v12",
-    score: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
-    layers: "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5",
-    lock: "M6 11h12v9H6zM8 11V8a4 4 0 118 0v3",
-    mail: "M3 6h18v12H3zM3 7l9 6 9-6",
-    close: "M6 6l12 12M18 6L6 18",
-    chevron: "M6 9l6 6 6-6",
-    pulse: "M3 12h4l2-6 4 12 2-6h6",
-};
-
-type Feature = { code: string; icon: IconName; title: string; body: string };
-
-const FEATURES: Feature[] = [
+const SHOWCASES = [
     {
-        code: "AUTH",
-        icon: "lock",
-        title: "Sign in your way",
-        body: "Username and password or Google, with expiring sessions, password reset through verified email and a dashboard for each role.",
+        id: "showcase-dashboard",
+        eyebrow: "The dashboard",
+        title: "The whole programme, at a glance.",
+        lead: "Admins and HR open IMS to every batch, account and number in one view.",
+        tone: "dark" as const,
     },
     {
-        code: "REG",
-        icon: "user",
-        title: "Registration in minutes",
-        body: "Interns register once and pick a batch. Any number of batches can run together, so June and April cohorts never collide.",
+        id: "showcase-tasks",
+        eyebrow: "Task management",
+        title: "Work that moves.",
+        lead: "Assign, review and close — every task carries its owner, team and deadline.",
+        tone: "light" as const,
     },
     {
-        code: "DOC",
-        icon: "file",
+        id: "showcase-attendance",
+        eyebrow: "Attendance & leaves",
+        title: "Attendance that keeps itself.",
+        lead: "One record per intern, per day. Approved leave updates it automatically.",
+        tone: "parchment" as const,
+    },
+    {
+        id: "showcase-teams",
+        eyebrow: "Team operations",
+        title: "Batches and teams, organised.",
+        lead: "Spin up a batch, split it into teams, assign group managers. Repeat every cohort.",
+        tone: "dark-2" as const,
+    },
+] as const;
+
+const FEATURES: Array<{
+    title: string;
+    body: string;
+    visual: ReactNode;
+}> = [
+    {
         title: "Document checks with a paper trail",
-        body: "HR reviews Aadhaar, PAN and marksheets, approves or rejects with a reason, and every decision records who acted and when.",
+        body: "HR reviews Aadhaar, PAN and marksheets, and every decision records who acted and when.",
+        visual: <DocumentsFeature />,
     },
     {
-        code: "BAT",
-        icon: "layers",
-        title: "Batches with clear owners",
-        body: "Create a batch with start and end dates. Each one has an HR owner, and only Admin can archive it.",
-    },
-    {
-        code: "TEAM",
-        icon: "users",
-        title: "Teams led by group managers",
-        body: "Split a batch into teams. Every team has one group manager, and every intern sits in one team inside their own batch.",
-    },
-    {
-        code: "CHAT",
-        icon: "chat",
-        title: "Batch and team chat",
-        body: "Live channels for the whole batch and for each team, with paginated history. One to one chat is left out by design.",
-    },
-    {
-        code: "TASK",
-        icon: "tasks",
-        title: "Tasks that show their status",
-        body: "Assign work to a team or a single intern. Status moves from pending to todo to done, and overdue work stands out.",
-    },
-    {
-        code: "ATT",
-        icon: "calendar",
-        title: "Attendance and leave, connected",
-        body: "One record per intern per day. Approved leave updates attendance automatically, and overlapping requests are blocked.",
-    },
-    {
-        code: "SCORE",
-        icon: "score",
         title: "Scores everyone can trust",
-        body: "HR records scores, interns see their own, group managers see their team, and every change keeps its old and new value.",
+        body: "HR records scores, interns see their own, and every change keeps its history.",
+        visual: <ScoreFeature />,
     },
     {
-        code: "TKT",
-        icon: "ticket",
         title: "Tickets with an outcome",
-        body: "Raise an issue with attachments, follow it from scrutiny to resolved or rejected, and get told when the status changes.",
+        body: "Raise an issue with attachments and follow it from scrutiny to resolved.",
+        visual: <TicketsFeature />,
     },
     {
-        code: "ACT",
-        icon: "pulse",
-        title: "Activity monitoring on autopilot",
-        body: "An hourly job tracks logins, flags quiet interns and deactivates stale accounts, with every state change logged.",
-    },
-    {
-        code: "ANA",
-        icon: "chart",
-        title: "Analytics by batch and by team",
-        body: "Activity, attendance, leave, tasks and scores in one view, filterable by date and built for CSV and PDF export.",
+        title: "Activity on autopilot",
+        body: "An hourly job flags quiet interns and deactivates stale accounts, with every change logged.",
+        visual: <ActivityFeature />,
     },
 ];
-
-type RoleKey = "Intern" | "GPM" | "HR" | "Admin";
-
-const ROLES: Record<RoleKey, { tagline: string; scope: string; can: string[] }> = {
-    Intern: {
-        tagline: "Know what to do today and where you stand.",
-        scope: "Own records, own team, own batch",
-        can: [
-            "Register, choose a batch and upload Aadhaar, PAN and marksheets",
-            "Log in from the batch start date onward",
-            "Chat in the batch channel and the team channel",
-            "Update the status of your own tasks",
-            "Apply for or cancel leave while it is in scrutiny",
-            "See your own score, attendance and personal summary",
-            "Raise a ticket and follow its outcome",
-        ],
-    },
-    GPM: {
-        tagline: "Lead your team without chasing spreadsheets.",
-        scope: "Team level access",
-        can: [
-            "Create tasks for the team or for one intern",
-            "Mark daily attendance for the team",
-            "Approve or reject team leave requests",
-            "View team scores in read only mode",
-            "Open group wise analytics for your team",
-            "Moderate messages inside the team channel",
-            "Raise tickets to HR",
-        ],
-    },
-    HR: {
-        tagline: "Own the batch from first document to last score.",
-        scope: "Batch level access",
-        can: [
-            "Create batches and teams with no limit",
-            "Create group manager accounts and assign them to teams",
-            "Verify or reject documents with a reason",
-            "Approve leave and correct past attendance",
-            "Assign and update intern scores",
-            "Resolve or reject tickets from your batches",
-            "Reactivate deactivated accounts and read batch analytics",
-        ],
-    },
-    Admin: {
-        tagline: "Full control, with an audit log behind it.",
-        scope: "Whole system access",
-        can: [
-            "Create HR accounts and assign HR owners to batches",
-            "Do everything HR can do across every batch",
-            "Archive batches while keeping their history",
-            "Configure activity thresholds and system settings",
-            "Handle every ticket in the system",
-            "Join any conversation",
-            "View audit logs for privileged actions",
-        ],
-    },
-};
 
 const STEPS = [
     {
         n: "01",
         title: "Register and pick a batch",
-        body: "Interns sign up with a Google account, choose one open batch and upload their documents. HR reviews them and approves or rejects with a reason.",
+        body: "Interns sign up with Google, choose an open batch and upload documents. HR approves or rejects with a reason.",
     },
     {
         n: "02",
         title: "Start when the batch starts",
-        body: "Login opens on the batch start date. Interns land in a team, meet their group manager and see tasks, chat and attendance in one workspace.",
+        body: "Login opens on the batch start date. Interns land in a team with tasks, chat and attendance in one workspace.",
     },
     {
         n: "03",
         title: "Track the batch to the end",
-        body: "Group managers mark attendance and assign work, HR approves leave and scores, and analytics show how every team is doing.",
+        body: "Group managers mark attendance and assign work, HR approves leave and scores, and analytics show every team.",
     },
 ] as const;
 
-const ACTIVITY_STAGES = [
-    {
-        hours: "Under 48 hours",
-        state: "Active",
-        body: "At least one login in the last 48 hours. No action needed.",
-        tone: "var(--c-ok-solid)",
-    },
-    {
-        hours: "48 to 72 hours",
-        state: "Idle",
-        body: "The state is logged. The intern keeps full access.",
-        tone: "var(--c-warn-solid)",
-    },
-    {
-        hours: "72 hours or more",
-        state: "Inactive",
-        body: "HR sees the intern flagged as inactive, with the change logged.",
-        tone: "var(--c-bad-solid)",
-    },
-    {
-        hours: "96 hours or more",
-        state: "Deactivated",
-        body: "The account is disabled and login is blocked until HR or Admin reactivates it.",
-        tone: "var(--c-ink-400)",
-    },
-] as const;
-
-const SECURITY_ITEMS: Array<{ icon: IconName; title: string; body: string }> = [
-    {
-        icon: "shield",
-        title: "Access enforced on the server",
-        body: "Every request is checked against the role and scope rules. Hiding a button is never the only guard.",
-    },
-    {
-        icon: "file",
-        title: "Private document storage",
-        body: "Identity and education documents are never public. They open through expiring signed links for the owner, the batch HR and Admin only.",
-    },
-    {
-        icon: "lock",
-        title: "Hashed passwords",
-        body: "Passwords are stored as salted hashes and are never written to logs. Repeated failed logins trigger rate limits.",
-    },
-    {
-        icon: "mail",
-        title: "Verified Google emails",
-        body: "Every account email is a Google account and is verified before the first login.",
-    },
-    {
-        icon: "clock",
-        title: "Audit trail",
-        body: "Document verification, score changes, deactivation, reactivation and threshold changes are all recorded.",
-    },
-    {
-        icon: "calendar",
-        title: "Built for India",
-        body: "Times are stored in UTC and shown in IST, and attendance days follow IST. Data handling is designed around Indian data protection law.",
-    },
-];
-
-const ROADMAP_NOW = [
-    "Accounts, Google verification and role dashboards",
-    "Intern registration, batch selection and document verification",
-    "Batches, teams and group managers",
-    "Batch and team chat",
-    "Tasks, attendance, leave, scores and tickets",
-    "Activity monitoring with automatic deactivation",
-    "Batch level and team level analytics",
-] as const;
-
-const ROADMAP_LATER = [
-    "Automated name and email validation for documents",
-    "Direct messages are not planned. Chat stays in batch and team channels",
-    "Payroll, stipends, certificates and offer letters are outside release 1.0",
-    "Native mobile apps are outside release 1.0. The web app is responsive",
-] as const;
-
-const FAQS: Array<{ q: string; a: string }> = [
-    {
-        q: "What is IMS?",
-        a: "IMS is an internship management system from Weborium Labs. HR teams create batches and teams, verify intern documents, and then run the programme with chat, tasks, attendance, leave, scores, tickets and analytics in one web app.",
-    },
-    {
-        q: "When does IMS launch?",
-        a: "IMS is in active development and launching soon. Join the early access list and we will email you when release 1.0 opens.",
-    },
-    {
-        q: "Who can use IMS?",
-        a: "IMS has four roles: Intern, group manager (GPM), HR and Admin. Each role gets its own dashboard and sees only the data its scope allows.",
-    },
-    {
-        q: "Can we run several batches at the same time?",
-        a: "Yes. HR and Admin can create any number of batches and teams, and batches such as B1 in June, B2 in June and B3 in April can run together.",
-    },
-    {
-        q: "Can interns log in before their batch starts?",
-        a: "No. An intern can log in only on or after the start date of the batch they selected. Earlier attempts show the start date instead.",
-    },
-    {
-        q: "What happens when an intern stops logging in?",
-        a: "By default, an intern with no login for 72 hours is marked inactive, and after 96 hours the account is deactivated automatically. Admin can change these thresholds, and HR or Admin can reactivate an account.",
-    },
-    {
-        q: "How are Aadhaar, PAN and marksheets protected?",
-        a: "Documents sit in private storage and open only through expiring signed links. Only the owning intern, the HR of that batch and Admin can view them, and every verification decision is recorded.",
-    },
-    {
-        q: "Do I need a Google account?",
-        a: "Yes. Every IMS account email must be a Google account, and it is verified before the first login.",
-    },
-    {
-        q: "Does IMS include direct messages?",
-        a: "No. Chat is limited to batch channels and team channels by design, so conversations stay visible to the people running the programme.",
-    },
-    {
-        q: "How much will IMS cost?",
-        a: "Pricing has not been announced yet. People on the early access list will hear first.",
-    },
+const ROLES: ReadonlyArray<{ mark: string; name: string; tagline: string }> = [
+    { mark: "IN", name: "Intern", tagline: "Know what to do today and where you stand." },
+    { mark: "GM", name: "GPM", tagline: "Lead your team without chasing spreadsheets." },
+    { mark: "HR", name: "HR", tagline: "Own the batch from first document to last score." },
+    { mark: "AD", name: "Admin", tagline: "Full control, with an audit log behind it." },
 ];
 
 /* ==========================================================================
-   Hooks and helpers
+   Helpers
    ========================================================================== */
-
-function useReducedMotion(): boolean {
-    const [reduced, setReduced] = useState<boolean>(() =>
-        typeof window !== "undefined" && typeof window.matchMedia === "function"
-            ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
-            : false,
-    );
-    useEffect(() => {
-        if (typeof window.matchMedia !== "function") return;
-        const query = window.matchMedia("(prefers-reduced-motion: reduce)");
-        const handle = () => setReduced(query.matches);
-        query.addEventListener("change", handle);
-        return () => query.removeEventListener("change", handle);
-    }, []);
-    return reduced;
-}
 
 function scrollToId(id: string) {
     const el = document.getElementById(id);
@@ -397,27 +146,6 @@ function scrollToId(id: string) {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
     window.history.replaceState(null, "", `#${id}`);
-}
-
-function useActiveSection(ids: readonly string[]): string {
-    const [active, setActive] = useState<string>("");
-    useEffect(() => {
-        if (typeof IntersectionObserver === "undefined") return;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                entries.forEach((entry) => {
-                    if (entry.isIntersecting) setActive(entry.target.id);
-                });
-            },
-            { rootMargin: "-40% 0px -55% 0px", threshold: 0 },
-        );
-        ids.forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) observer.observe(el);
-        });
-        return () => observer.disconnect();
-    }, [ids]);
-    return active;
 }
 
 /**
@@ -447,7 +175,7 @@ function useSeo() {
         document.documentElement.lang = "en";
         setMeta("name", "description", SEO_DESCRIPTION);
         setMeta("name", "robots", "index, follow, max-image-preview:large");
-        setMeta("name", "theme-color", "#020407");
+        setMeta("name", "theme-color", "#000000");
         setMeta("name", "application-name", SITE_NAME);
 
         const verification = import.meta.env.VITE_GOOGLE_SITE_VERIFICATION as string | undefined;
@@ -474,16 +202,6 @@ function useSeo() {
         }
         canonical.href = url;
 
-        if (!document.head.querySelector('link[data-ims-font="geist"]')) {
-            const font = document.createElement("link");
-            font.rel = "stylesheet";
-            font.href =
-                "https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap";
-            font.setAttribute("data-ims-font", "geist");
-            document.head.appendChild(font);
-            created.push(font);
-        }
-
         const graph = {
             "@context": "https://schema.org",
             "@graph": [
@@ -509,14 +227,6 @@ function useSeo() {
                     description: SEO_DESCRIPTION,
                     publisher: { "@id": `${origin}/#organization` },
                 },
-                {
-                    "@type": "FAQPage",
-                    mainEntity: FAQS.map((item) => ({
-                        "@type": "Question",
-                        name: item.q,
-                        acceptedAnswer: { "@type": "Answer", text: item.a },
-                    })),
-                },
             ],
         };
         const script = document.createElement("script");
@@ -529,27 +239,6 @@ function useSeo() {
     }, []);
 }
 
-/* ==========================================================================
-   Primitives
-   ========================================================================== */
-
-function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: string }) {
-    return (
-        <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.75}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className={cn("shrink-0", className)}
-        >
-            <path d={ICON_PATHS[name]} />
-        </svg>
-    );
-}
-
 function Reveal({
     children,
     delay = 0,
@@ -560,15 +249,12 @@ function Reveal({
     className?: string;
 }) {
     const ref = useRef<HTMLDivElement>(null);
-    const [shown, setShown] = useState(false);
+    const [shown, setShown] = useState(() => typeof IntersectionObserver === "undefined");
 
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
-        if (typeof IntersectionObserver === "undefined") {
-            setShown(true);
-            return;
-        }
+        if (typeof IntersectionObserver === "undefined") return;
         const observer = new IntersectionObserver(
             ([entry]) => {
                 if (entry.isIntersecting) {
@@ -587,10 +273,9 @@ function Reveal({
             ref={ref}
             style={{ transitionDelay: shown ? `${delay}ms` : "0ms" }}
             className={cn(
-                "transition-[opacity,transform] duration-700",
-                EASE,
+                "transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]",
                 "motion-reduce:translate-y-0 motion-reduce:transition-opacity",
-                shown ? "translate-y-0 opacity-100" : "translate-y-8 opacity-0",
+                shown ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
                 className,
             )}
         >
@@ -599,58 +284,8 @@ function Reveal({
     );
 }
 
-function SectionHeading({
-    id,
-    eyebrow,
-    title,
-    body,
-    tone = "light",
-    align = "center",
-}: {
-    id?: string;
-    eyebrow: string;
-    title: string;
-    body?: string;
-    tone?: "light" | "dark";
-    align?: "center" | "left";
-}) {
-    const dark = tone === "dark";
-    return (
-        <div className={cn("max-w-[680px]", align === "center" ? "mx-auto text-center" : "text-left")}>
-            <p className={cn(T.mono, "uppercase", dark ? "text-ink-400" : "text-brand-text")}>
-                {eyebrow}
-            </p>
-            <h2 id={id} className={cn(T.heading2, "mt-3", dark ? "text-white" : "text-ink")}>{title}</h2>
-            {body ? (
-                <p className={cn(T.body3, "mt-4", dark ? "text-ink-400" : "text-ink-600")}>{body}</p>
-            ) : null}
-        </div>
-    );
-}
-
-function Section({
-    id,
-    children,
-    className = "",
-    labelledBy,
-}: {
-    id: string;
-    children: ReactNode;
-    className?: string;
-    labelledBy?: string;
-}) {
-    return (
-        <section
-            id={id}
-            aria-labelledby={labelledBy}
-            className={cn("scroll-mt-24 px-4 py-20 sm:px-6 sm:py-24 lg:px-8", className)}
-        >
-            <div className="mx-auto w-full max-w-[1200px]">{children}</div>
-        </section>
-    );
-}
-
-function WeboriumMark() {
+/* The real Weborium wordmark — reused from the previous landing. */
+function WeboriumMark({ fill = "#ffffff" }: { fill?: string }) {
     return (
         <span className="flex h-[31px] w-16 flex-col items-center justify-start">
             <svg
@@ -665,51 +300,34 @@ function WeboriumMark() {
                 <path
                     d="M0.402758 0.0311155C2.32776 -0.0185223 4.75919 0.122124 6.60123 0.0230223C10.7039 -0.197673 10.9035 1.16443 12.6446 4.27796L16.0409 10.3875C15.5636 11.2797 14.993 12.1706 14.5112 13.0611C13.8342 14.3125 13.1759 15.5829 12.5157 16.8437L10.8098 20.1226C8.39245 15.5512 5.93797 10.9996 3.44663 6.46798C2.28386 4.33199 1.19562 2.21496 0 0.0848846C0.111457 0.0196723 0.26111 0.0354655 0.402758 0.0311155Z"
                     transform="translate(9 0)"
-                    fill="white"
+                    fill={fill}
                 />
                 <path
                     d="M12.039 0.00109893C12.9474 -0.031964 13.3963 0.68672 13.7931 1.389C15.0156 3.55506 16.4151 5.79429 17.5183 8.0182C16.5963 9.7621 15.5929 11.493 14.6614 13.2363L12.6459 17.0002C12.324 17.6075 11.8946 18.3684 11.6096 18.9748C10.607 21.1095 9.82286 21.1383 7.64084 21.1348L5.55 21.1322L0 21.1335C0.674266 19.9258 1.35401 18.5554 2.00531 17.3212L7.42175 6.99447L9.19305 3.6562C9.6876 2.73353 10.1454 1.83217 10.7662 0.986504C11.1607 0.449188 11.3425 0.146402 12.039 0.00109893Z"
                     transform="translate(20 0)"
-                    fill="white"
+                    fill={fill}
                 />
                 <path
                     d="M12.8571 0.0157408C13.2108 0.00173259 13.6006 0.00677846 13.9569 0.0113464C16.3279 0.041886 18.7232 -0.0391612 21.0915 0.026399C20.502 1.16694 19.8164 2.36081 19.2017 3.49887L14.9679 11.3689L12.3142 16.3368C11.8383 17.2382 10.631 19.7954 10.0102 20.4153C9.03792 21.3859 7.52007 21.1453 6.26281 21.1401C3.037 21.1614 3.05963 21.0422 1.55396 18.2515L0 15.3745C0.393274 14.5745 0.985797 13.5735 1.4204 12.7738C2.09906 11.5235 2.7986 10.1933 3.5138 8.96904C3.87097 9.51697 4.38214 10.5215 4.72103 11.1327C5.91652 8.90796 7.12549 6.6904 8.34795 4.48023C8.76819 3.71726 9.21759 2.93023 9.62696 2.16413C10.3717 0.769965 11.2549 0.109666 12.8571 0.0157408Z"
                     transform="translate(35 0)"
-                    fill="white"
+                    fill={fill}
                 />
             </svg>
-            <span className="-mt-px whitespace-nowrap text-[7px] font-semibold leading-[8px] tracking-[-0.03em] text-white">
+            <span
+                className="-mt-px whitespace-nowrap text-[7px] font-semibold leading-[8px] tracking-[-0.03em]"
+                style={{ color: fill }}
+            >
                 Weborium Labs
             </span>
         </span>
     );
 }
 
-function LaunchBadge({ dark = true }: { dark?: boolean }) {
-    return (
-        <span
-            className={cn(
-                "inline-flex items-center gap-2 rounded-full border px-3 py-1",
-                T.caption3,
-                dark
-                    ? "border-white/20 bg-white/10 text-white"
-                    : "border-grey-100 bg-surface text-ink",
-            )}
-        >
-            <span aria-hidden="true" className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-ok-solid opacity-60 motion-reduce:hidden" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-ok-solid" />
-            </span>
-            Launching soon · Release 1.0 in development
-        </span>
-    );
-}
-
 /* ==========================================================================
-   Navigation
+   Global nav — {component.global-nav}: true black, 44px, nav-link type
    ========================================================================== */
 
-function Nav({ active }: { active: string }) {
+function Nav() {
     const navigate = useNavigate();
     const [open, setOpen] = useState(false);
 
@@ -735,640 +353,305 @@ function Nav({ active }: { active: string }) {
     };
 
     return (
-        <>
-            <header className="fixed inset-x-0 top-4 z-50 flex justify-center px-4">
-                <nav
-                    aria-label="Primary"
-                    className="flex w-full max-w-[960px] items-center justify-between gap-4 rounded-2xl border border-grey-100 bg-surface/80 py-2 pl-3 pr-2 backdrop-blur-xl"
+        <header className="ims-nav">
+            <div className="ims-nav__inner">
+                <a
+                    href="#top"
+                    onClick={(event) => {
+                        event.preventDefault();
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}
+                    className="ims-nav__brand"
+                    aria-label="IMS by Weborium Labs, back to top"
                 >
-                    <a
-                        href="#top"
-                        onClick={(event) => {
-                            event.preventDefault();
-                            window.scrollTo({ top: 0, behavior: "smooth" });
-                        }}
-                        className="flex items-center gap-2 rounded-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/35"
-                        aria-label="IMS by Weborium Labs, back to top"
+                    <WeboriumMark fill="#ffffff" />
+                    <span className="ims-nav__product">IMS</span>
+                </a>
+
+                <nav className="ims-nav__links" aria-label="Primary">
+                    {NAV_LINKS.map((link) => (
+                        <a
+                            key={link.id}
+                            href={`#${link.id}`}
+                            className="ims-nav__link"
+                            onClick={(event) => {
+                                event.preventDefault();
+                                go(link.id);
+                            }}
+                        >
+                            {link.label}
+                        </a>
+                    ))}
+                    <button
+                        type="button"
+                        className="ims-nav__link"
+                        onClick={() => navigate("/auth/login")}
                     >
-                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-white">
-                            <img src="https://i.ibb.co/S73b3Rzt/weborium-logo-8k-transparent.png" alt="weborium_labs_logo" />
-                        </span>
-                        <span className={cn(T.title3, "hidden text-ink sm:inline")}>
-                            Weborium Labs
-                        </span>
-                    </a>
-
-                    <ul className="hidden items-center gap-1 lg:flex">
-                        {NAV_LINKS.map((link) => (
-                            <li key={link.id}>
-                                <a
-                                    href={`#${link.id}`}
-                                    aria-current={active === link.id ? "true" : undefined}
-                                    onClick={(event) => {
-                                        event.preventDefault();
-                                        go(link.id);
-                                    }}
-                                    className={cn(
-                                        "block rounded-lg px-3 py-2 transition-colors duration-300",
-                                        T.title4,
-                                        active === link.id
-                                            ? "bg-grey-50 text-ink"
-                                            : "text-ink-600 hover:bg-canvas hover:text-ink",
-                                        "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25",
-                                    )}
-                                >
-                                    {link.label}
-                                </a>
-                            </li>
-                        ))}
-                    </ul>
-
-                    <div className="flex items-center gap-2">
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => navigate("/auth/login")}
-                            className="hidden sm:inline-flex"
-                        >
-                            Log in
-                        </Button>
-                        <Button size="sm" onClick={() => go("early-access")} className="hidden sm:inline-flex">
-                            Join early access
-                        </Button>
-                        <button
-                            type="button"
-                            aria-label={open ? "Close menu" : "Open menu"}
-                            aria-expanded={open}
-                            aria-controls="mobile-menu"
-                            onClick={() => setOpen((value) => !value)}
-                            className="relative grid h-10 w-10 place-items-center rounded-lg text-ink transition-colors duration-300 hover:bg-grey-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] lg:hidden"
-                        >
-                            <span
-                                aria-hidden="true"
-                                className={cn(
-                                    "absolute h-0.5 w-5 rounded-full bg-current transition-transform duration-500",
-                                    EASE,
-                                    open ? "rotate-45" : "-translate-y-1.5",
-                                )}
-                            />
-                            <span
-                                aria-hidden="true"
-                                className={cn(
-                                    "absolute h-0.5 w-5 rounded-full bg-current transition-transform duration-500",
-                                    EASE,
-                                    open ? "-rotate-45" : "translate-y-1.5",
-                                )}
-                            />
-                        </button>
-                    </div>
+                        Sign In
+                    </button>
+                    <button
+                        type="button"
+                        className="ims-btn ims-btn--nav"
+                        onClick={() => navigate("/auth/signup")}
+                    >
+                        Get Started
+                    </button>
                 </nav>
-            </header>
+
+                <button
+                    type="button"
+                    className="ims-nav__toggle"
+                    aria-label={open ? "Close menu" : "Open menu"}
+                    aria-expanded={open}
+                    aria-controls="ims-mobile-menu"
+                    onClick={() => setOpen((value) => !value)}
+                >
+                    <span aria-hidden="true" />
+                    <span aria-hidden="true" />
+                </button>
+            </div>
 
             <div
-                id="mobile-menu"
-                aria-hidden={!open}
-                className={cn(
-                    "fixed inset-0 z-40 flex flex-col bg-canvas/95 px-6 pb-10 pt-24 backdrop-blur-2xl transition-opacity duration-500 lg:hidden",
-                    EASE,
-                    open ? "opacity-100" : "pointer-events-none opacity-0",
-                )}
+                id="ims-mobile-menu"
+                className={cn("ims-nav__tray", open && "is-open")}
+                inert={!open}
             >
-                <ul className="flex flex-col gap-2">
-                    {NAV_LINKS.map((link, index) => (
-                        <li
-                            key={link.id}
-                            style={{ transitionDelay: open ? `${Math.min(index * 60, 400)}ms` : "0ms" }}
-                            className={cn(
-                                "transition-[opacity,transform] duration-500",
-                                EASE,
-                                "motion-reduce:translate-y-0",
-                                open ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
-                            )}
-                        >
-                            <a
-                                href={`#${link.id}`}
-                                tabIndex={open ? 0 : -1}
-                                aria-current={active === link.id ? "true" : undefined}
-                                onClick={(event) => {
-                                    event.preventDefault();
-                                    go(link.id);
-                                }}
-                                className={cn(
-                                    "block rounded-xl px-4 py-3",
-                                    T.heading5,
-                                    active === link.id ? "bg-surface text-brand-text" : "text-ink",
-                                    "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25",
-                                )}
-                            >
-                                {link.label}
-                            </a>
-                        </li>
-                    ))}
-                </ul>
-                <div className="mt-auto flex flex-col gap-3">
-                    <Button fullWidth onClick={() => go("early-access")} tabIndex={open ? 0 : -1}>
-                        Join early access
-                    </Button>
-                    <Button
-                        fullWidth
-                        variant="secondary"
-                        onClick={() => navigate("/login")}
-                        tabIndex={open ? 0 : -1}
+                {NAV_LINKS.map((link) => (
+                    <button
+                        key={link.id}
+                        type="button"
+                        className="ims-tray__link"
+                        onClick={() => go(link.id)}
                     >
-                        Log in
-                    </Button>
+                        {link.label}
+                    </button>
+                ))}
+                <div className="ims-tray__actions">
+                    <button
+                        type="button"
+                        className="ims-btn ims-btn--primary"
+                        onClick={() => {
+                            setOpen(false);
+                            navigate("/auth/signup");
+                        }}
+                    >
+                        Get Started
+                    </button>
+                    <button
+                        type="button"
+                        className="ims-btn ims-btn--secondary"
+                        onClick={() => {
+                            setOpen(false);
+                            navigate("/auth/login");
+                        }}
+                    >
+                        Sign In
+                    </button>
                 </div>
             </div>
+        </header>
+    );
+}
+
+/* ==========================================================================
+   Hero — {component.product-tile-light} stack
+   ========================================================================== */
+
+function Hero() {
+    const navigate = useNavigate();
+
+    return (
+        <section className="ims-tile ims-tile--light ims-hero" id="top">
+            <div className="ims-tile__inner ims-hero__inner">
+                <Reveal>
+                    <p className="ims-eyebrow">IMS by Weborium Labs</p>
+                    <h1 className="ims-hero-title">Run internships without the spreadsheets.</h1>
+                    <p className="ims-hero__lead">
+                        Onboarding, batches, teams, tasks, attendance and scores — one system for every role.
+                    </p>
+                    <div className="ims-hero__actions">
+                        <button
+                            type="button"
+                            className="ims-btn ims-btn--primary ims-btn--lg"
+                            onClick={() => navigate("/auth/signup")}
+                        >
+                            Get Started
+                        </button>
+                        <button
+                            type="button"
+                            className="ims-btn ims-btn--secondary ims-btn--lg"
+                            onClick={() => scrollToId("showcase-dashboard")}
+                        >
+                            See the product
+                        </button>
+                    </div>
+                </Reveal>
+
+                <Reveal delay={120} className="ims-hero__render">
+                    <InternDashboardScreen />
+                </Reveal>
+            </div>
+        </section>
+    );
+}
+
+/* ==========================================================================
+   Product showcase — four edge-to-edge tiles
+   ========================================================================== */
+
+function ShowcaseHead({
+    eyebrow,
+    title,
+    lead,
+    align = "center",
+}: {
+    eyebrow: string;
+    title: string;
+    lead: string;
+    align?: "center" | "left";
+}) {
+    return (
+        <header className={cn("ims-tile__head", align === "left" && "ims-tile__head--left")}>
+            <p className="ims-eyebrow">{eyebrow}</p>
+            <h2 className="ims-title">{title}</h2>
+            <p className="ims-tile__lead">{lead}</p>
+        </header>
+    );
+}
+
+function ShowcaseSection({
+    id,
+    eyebrow,
+    title,
+    lead,
+    tone,
+    children,
+    split = false,
+}: {
+    id: string;
+    eyebrow: string;
+    title: string;
+    lead: string;
+    tone: "dark" | "light" | "parchment" | "dark-2";
+    children: ReactNode;
+    split?: boolean;
+}) {
+    const toneClass =
+        tone === "dark"
+            ? "ims-tile--dark"
+            : tone === "dark-2"
+                ? "ims-tile--dark-2"
+                : tone === "parchment"
+                    ? "ims-tile--parchment"
+                    : "ims-tile--light";
+
+    if (split) {
+        return (
+            <section id={id} className={cn("ims-tile", toneClass)}>
+                <div className="ims-tile__inner ims-tile__inner--split">
+                    <Reveal>
+                        <ShowcaseHead eyebrow={eyebrow} title={title} lead={lead} align="left" />
+                    </Reveal>
+                    <Reveal delay={80}>{children}</Reveal>
+                </div>
+            </section>
+        );
+    }
+
+    return (
+        <section id={id} className={cn("ims-tile", toneClass)}>
+            <div className="ims-tile__inner">
+                <Reveal>
+                    <ShowcaseHead eyebrow={eyebrow} title={title} lead={lead} />
+                </Reveal>
+                <Reveal delay={80} className="ims-showcase">
+                    {children}
+                    <p className="ims-showcase__note">Sample data shown for illustration.</p>
+                </Reveal>
+            </div>
+        </section>
+    );
+}
+
+function ProductShowcase() {
+    const [dashboard, tasks, attendance, teams] = SHOWCASES;
+
+    return (
+        <>
+            <ShowcaseSection
+                id={dashboard.id}
+                eyebrow={dashboard.eyebrow}
+                title={dashboard.title}
+                lead={dashboard.lead}
+                tone={dashboard.tone}
+            >
+                <AdminDashboardScreen />
+            </ShowcaseSection>
+
+            <ShowcaseSection
+                id={tasks.id}
+                eyebrow={tasks.eyebrow}
+                title={tasks.title}
+                lead={tasks.lead}
+                tone={tasks.tone}
+                split
+            >
+                <TasksScreen />
+            </ShowcaseSection>
+
+            <ShowcaseSection
+                id={attendance.id}
+                eyebrow={attendance.eyebrow}
+                title={attendance.title}
+                lead={attendance.lead}
+                tone={attendance.tone}
+                split
+            >
+                <AttendanceScreen />
+            </ShowcaseSection>
+
+            <ShowcaseSection
+                id={teams.id}
+                eyebrow={teams.eyebrow}
+                title={teams.title}
+                lead={teams.lead}
+                tone={teams.tone}
+            >
+                <TeamsScreen />
+            </ShowcaseSection>
         </>
     );
 }
 
 /* ==========================================================================
-   Hero
-   ========================================================================== */
-
-const STATE_STYLES = {
-    Active: { color: "var(--c-ok-bright)", label: "Active" },
-    Idle: { color: "var(--c-warn)", label: "Idle" },
-    Inactive: { color: "var(--c-bad-bright)", label: "Inactive" },
-    Deactivated: { color: "var(--c-ink-500)", label: "Deactivated" },
-} as const;
-
-type InternState = keyof typeof STATE_STYLES;
-
-const PREVIEW_ROWS: Array<{ name: string; team: string; state: InternState; login: string }> = [
-    { name: "Aarav Mehta", team: "Team Orion", state: "Active", login: "6 hours ago" },
-    { name: "Diya Patel", team: "Team Orion", state: "Active", login: "19 hours ago" },
-    { name: "Kabir Shah", team: "Team Vega", state: "Idle", login: "53 hours ago" },
-    { name: "Riya Joshi", team: "Team Vega", state: "Inactive", login: "78 hours ago" },
-    { name: "Neel Desai", team: "Team Orion", state: "Deactivated", login: "101 hours ago" },
-];
-
-function StatePill({ state }: { state: InternState }) {
-    const { color, label } = STATE_STYLES[state];
-    return (
-        <span
-            className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-1", T.caption4)}
-            style={{
-                backgroundColor: `color-mix(in srgb, ${color} 10%, transparent)`,
-                color,
-            }}
-        >
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} />
-            {label}
-        </span>
-    );
-}
-
-function HeroPreview() {
-    return (
-        <div
-            role="img"
-            aria-label="Concept preview of the IMS batch overview showing interns with their activity status"
-            className="mx-auto w-full max-w-[880px] rounded-3xl border border-white/15 bg-white/10 p-2 backdrop-blur-sm"
-        >
-            <div className="overflow-hidden rounded-2xl bg-surface text-left">
-                <div className="flex flex-wrap items-center justify-between gap-3 border border-transparent px-4 py-3 sm:px-6">
-                    <div>
-                        <p className={cn(T.title3, "text-ink")}>Batch B1 overview</p>
-                        <p className={cn(T.caption4, "text-ink-500")}>Teams, group managers and interns</p>
-                    </div>
-                    <span className={cn(T.caption3, "rounded-full bg-grey-50 px-3 py-1 text-ink-600")}>
-                        Concept preview · sample data
-                    </span>
-                </div>
-                <div className="bg-canvas px-4 py-2 sm:px-6">
-                    <div className={cn("hidden grid-cols-[1.4fr_1fr_1fr_1fr] gap-4 py-2 text-ink-500 md:grid", T.caption4)}>
-                        <span>Intern</span>
-                        <span>Team</span>
-                        <span>Status</span>
-                        <span>Last login</span>
-                    </div>
-                    <ul className="divide-y divide-grey-100">
-                        {PREVIEW_ROWS.map((row) => (
-                            <li
-                                key={row.name}
-                                className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-1 py-3 md:grid-cols-[1.4fr_1fr_1fr_1fr]"
-                            >
-                                <span className="flex items-center gap-3">
-                                    <span
-                                        aria-hidden="true"
-                                        className={cn("grid h-8 w-8 place-items-center rounded-full bg-brand/10 text-brand-text", T.caption3)}
-                                    >
-                                        {row.name
-                                            .split(" ")
-                                            .map((part) => part[0])
-                                            .join("")}
-                                    </span>
-                                    <span className={cn(T.title4, "text-ink")}>{row.name}</span>
-                                </span>
-                                <span className={cn(T.body6, "hidden text-ink-600 md:block")}>{row.team}</span>
-                                <span className="justify-self-end md:justify-self-start">
-                                    <StatePill state={row.state} />
-                                </span>
-                                <span className={cn(T.body6, "hidden text-ink-600 md:block")}>{row.login}</span>
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-                <div className="grid grid-cols-1 gap-2 px-4 py-4 sm:grid-cols-3 sm:px-6">
-                    {[
-                        { label: "Attendance", value: "Present · Absent · Leave" },
-                        { label: "Tasks", value: "Pending · Todo · Done" },
-                        { label: "Tickets", value: "Scrutiny · Resolved · Reject" },
-                    ].map((item) => (
-                        <div key={item.label} className="rounded-xl bg-grey-50 px-3 py-3">
-                            <p className={cn(T.caption4, "text-ink-500")}>{item.label}</p>
-                            <p className={cn(T.title4, "mt-1 text-ink")}>{item.value}</p>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        </div>
-    );
-}
-
-function Hero() {
-    return (
-        <section id="top" aria-labelledby="hero-title" className="bg-canvas p-2">
-            <div className="relative isolate overflow-hidden rounded-2xl bg-panel px-4 pb-10 pt-24 text-white sm:pb-16 sm:px-6 lg:px-8">
-                <img
-                    src={GRADIENT_SIGNUP}
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-center"
-                />
-                <div className="pointer-events-none absolute inset-0 -z-10 bg-black/25" />
-
-                <div className="mx-auto flex max-w-[1200px] flex-col items-center pt-10 text-center sm:pt-16">
-                    <LaunchBadge />
-                    <h1
-                        id="hero-title"
-                        className={cn(T.heading1, "mt-6 max-w-[680px] bg-clip-text text-transparent")}
-                        style={{
-                            backgroundImage: "linear-gradient(90deg, #FFFFFF 0%, #9B9B9B 100%)",
-                            WebkitBackgroundClip: "text",
-                        }}
-                    >
-                        Run every internship batch from one calm workspace
-                    </h1>
-                    <p className={cn(T.body3, "mt-6 max-w-[680px] text-[#D0D5DD] sm:text-lg")}>
-                        IMS by Weborium Labs brings registration, document checks, teams, tasks, attendance, scores
-                        and tickets together for HR, group managers and interns.
-                    </p>
-
-                    <div className="mt-10 flex w-full max-w-[440px] flex-col items-stretch gap-3 sm:w-auto sm:max-w-none sm:flex-row sm:items-center">
-                        <Button
-                            size="lg"
-                            onClick={() => scrollToId("early-access")}
-                            endIcon={<Icon name="arrow" className="h-6 w-6" />}
-                            className="sm:min-w-[240px]"
-                        >
-                            Join the early access list
-                        </Button>
-                        <a
-                            href="#how-it-works"
-                            onClick={(event) => {
-                                event.preventDefault();
-                                scrollToId("how-it-works");
-                            }}
-                            className={cn(
-                                "inline-flex min-h-[52px] items-center justify-center rounded-xl px-6 text-white/80 transition-colors duration-300 hover:text-white",
-                                T.title3,
-                                "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30",
-                            )}
-                        >
-                            See how it works
-                        </a>
-                    </div>
-
-                    <ul
-                        aria-label="Roles supported by IMS"
-                        className="mt-8 flex flex-wrap items-center justify-center gap-2"
-                    >
-                        {["Intern", "Group manager", "HR", "Admin"].map((role) => (
-                            <li
-                                key={role}
-                                className={cn("rounded-full border border-white/15 bg-white/5 px-3 py-1 text-white/80", T.caption4)}
-                            >
-                                {role}
-                            </li>
-                        ))}
-                    </ul>
-                </div>
-
-                <div className="relative mx-auto mt-12 max-w-[1200px] sm:mt-16">
-                    <HeroPreview />
-                </div>
-            </div>
-        </section>
-    );
-}
-
-/* ==========================================================================
-   Trust strip, problem and solution
-   ========================================================================== */
-
-function TrustStrip() {
-    const items: Array<{ icon: IconName; label: string }> = [
-        { icon: "mail", label: "Verified Google emails" },
-        { icon: "shield", label: "Role based access on the server" },
-        { icon: "file", label: "Private signed document links" },
-        { icon: "clock", label: "IST times and attendance days" },
-        { icon: "chart", label: "Audit log for privileged actions" },
-    ];
-    return (
-        <section aria-label="Built on" className="px-4 py-12 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-[1200px]">
-                <p className={cn(T.mono, "text-center uppercase text-ink-500")}>Designed around</p>
-                <ul className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                    {items.map((item, index) => (
-                        <li key={item.label}>
-                            <Reveal delay={index * 60}>
-                                <div className="flex items-center gap-3 rounded-xl border border-grey-100 bg-surface px-4 py-3">
-                                    <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand/10 text-brand-text">
-                                        <Icon name={item.icon} className="h-4 w-4" />
-                                    </span>
-                                    <span className={cn(T.title4, "text-ink")}>{item.label}</span>
-                                </div>
-                            </Reveal>
-                        </li>
-                    ))}
-                </ul>
-            </div>
-        </section>
-    );
-}
-
-function ProblemSolution() {
-    const before = [
-        "Documents scattered across email threads and chat attachments",
-        "Attendance kept in spreadsheets that nobody trusts by Friday",
-        "Tasks buried inside group messages",
-        "No signal when an intern quietly stops showing up",
-        "Leave requests approved in a hallway and recorded nowhere",
-    ];
-    const after = [
-        "One verified record for every document, with who approved it and when",
-        "One attendance row per intern per day, updated by approved leave",
-        "Tasks with owners, dates and a clear status",
-        "Automatic flags at 72 hours and deactivation at 96 hours by default",
-        "Every leave decision recorded with the approver",
-    ];
-    return (
-        <Section id="why" labelledBy="why-title">
-            <Reveal>
-                <div className="max-w-[680px] mx-auto text-center">
-                    <p className={cn(T.mono, "uppercase text-brand-text")}>Why IMS</p>
-                    <h2 id="why-title" className={cn(T.heading2, "mt-3 text-ink")}>
-                        Internship programmes deserve better than a shared drive
-                    </h2>
-                    <p className={cn(T.body3, "mt-4 text-ink-600")}>
-                        Running a cohort means documents, people, deadlines and decisions all moving at once. IMS keeps
-                        them in one system with clear owners.
-                    </p>
-                </div>
-            </Reveal>
-            <div className="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Reveal>
-                    <div className="h-full rounded-2xl border border-grey-100 bg-surface p-6 sm:p-8">
-                        <p className={cn(T.mono, "uppercase text-ink-500")}>Without IMS</p>
-                        <ul className="mt-6 space-y-4">
-                            {before.map((item) => (
-                                <li key={item} className="flex items-start gap-3">
-                                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-bad-solid/10 text-bad-bright">
-                                        <Icon name="close" className="h-3.5 w-3.5" />
-                                    </span>
-                                    <span className={cn(T.body3, "text-ink-600")}>{item}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </Reveal>
-                <Reveal delay={80}>
-                    <div className="h-full rounded-2xl bg-panel p-6 sm:p-8">
-                        <p className={cn(T.mono, "uppercase text-ink-400")}>With IMS</p>
-                        <ul className="mt-6 space-y-4">
-                            {after.map((item) => (
-                                <li key={item} className="flex items-start gap-3">
-                                    <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ok-solid/15 text-ok-bright">
-                                        <Icon name="check" className="h-3.5 w-3.5" />
-                                    </span>
-                                    <span className={cn(T.body3, "text-white")}>{item}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </Reveal>
-            </div>
-        </Section>
-    );
-}
-
-/* ==========================================================================
-   Tagline reveal (word by word)
-   ========================================================================== */
-
-const TAGLINE = "Every intern accounted for. Every batch on track. Every decision on record.";
-
-function TaglineReveal() {
-    const reduced = useReducedMotion();
-    const words = TAGLINE.split(" ");
-    const refs = useRef<Array<HTMLSpanElement | null>>([]);
-    const [active, setActive] = useState<Set<number>>(() => new Set());
-
-    useEffect(() => {
-        if (reduced || typeof IntersectionObserver === "undefined") return;
-        const observer = new IntersectionObserver(
-            (entries) => {
-                setActive((previous) => {
-                    const next = new Set(previous);
-                    entries.forEach((entry) => {
-                        if (entry.isIntersecting) {
-                            next.add(Number((entry.target as HTMLElement).dataset.index));
-                        }
-                    });
-                    return next;
-                });
-            },
-            { rootMargin: "0px 0px -35% 0px", threshold: 0 },
-        );
-        refs.current.forEach((el) => {
-            if (el) observer.observe(el);
-        });
-        return () => observer.disconnect();
-    }, [reduced]);
-
-    return (
-        <section aria-label="Our promise" className="px-4 py-24 sm:px-6 lg:px-8">
-            <div className="mx-auto max-w-[1200px]">
-                <h2 className="mx-auto max-w-[680px] text-center text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-6xl">
-                    {words.map((word, index) => {
-                        const on = reduced || active.has(index);
-                        return (
-                            <span
-                                key={`${word}-${index}`}
-                                ref={(el) => {
-                                    refs.current[index] = el;
-                                }}
-                                data-index={index}
-                                style={{ transitionDelay: on ? `${(index % 6) * 60}ms` : "0ms" }}
-                                className={cn(
-                                    "inline-block pr-[0.25em] text-ink transition-opacity duration-700",
-                                    EASE,
-                                    on ? "opacity-100" : "opacity-30",
-                                )}
-                            >
-                                {word}
-                            </span>
-                        );
-                    })}
-                </h2>
-            </div>
-        </section>
-    );
-}
-
-/* ==========================================================================
-   Features
+   Key features — {component.store-utility-card} grid
    ========================================================================== */
 
 function Features() {
     return (
-        <Section id="features" labelledBy="features-title">
-            <Reveal>
-                <div className="mx-auto max-w-[680px] text-center">
-                    <p className={cn(T.mono, "uppercase text-brand-text")}>Twelve modules, one system</p>
-                    <h2 id="features-title" className={cn(T.heading2, "mt-3 text-ink")}>
-                        Everything a batch needs from day one to the last score
-                    </h2>
-                    <p className={cn(T.body3, "mt-4 text-ink-600")}>
-                        Each module is specified in the IMS requirements document, so what you read here is what is being built.
-                    </p>
-                </div>
-            </Reveal>
-            <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {FEATURES.map((feature, index) => (
-                    <li key={feature.code}>
-                        <Reveal delay={(index % 3) * 70} className="h-full">
-                            <article
-                                className={cn(
-                                    "group h-full rounded-2xl border border-grey-100 bg-surface p-6 transition-[transform,border-color] duration-500",
-                                    EASE,
-                                    "hover:-translate-y-1 hover:border-brand/40 active:scale-[0.98] motion-reduce:hover:translate-y-0",
-                                )}
-                            >
-                                <div className="flex items-center justify-between">
-                                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand/10 text-brand-text">
-                                        <Icon name={feature.icon} />
-                                    </span>
-                                    {/* <span className={cn(T.mono, "text-ink-400")}>{feature.code}</span> */}
-                                </div>
-                                <h3 className={cn(T.title2, "mt-6 text-ink")}>{feature.title}</h3>
-                                <p className={cn(T.body6, "mt-2 text-ink-600")}>{feature.body}</p>
+        <section id="features" className="ims-tile ims-tile--parchment">
+            <div className="ims-tile__inner">
+                <Reveal>
+                    <ShowcaseHead
+                        eyebrow="Key features"
+                        title="Four things IMS does well."
+                        lead="The capabilities teams ask for first — shown exactly as they appear in the product."
+                    />
+                </Reveal>
+
+                <div className="ims-features">
+                    {FEATURES.map((feature, index) => (
+                        <Reveal key={feature.title} delay={index * 60}>
+                            <article className="ims-feature">
+                                <div className="ims-feature__visual">{feature.visual}</div>
+                                <h3 className="ims-feature__title">{feature.title}</h3>
+                                <p className="ims-feature__copy">{feature.body}</p>
                             </article>
                         </Reveal>
-                    </li>
-                ))}
-            </ul>
-        </Section>
-    );
-}
-
-/* ==========================================================================
-   Role explorer
-   ========================================================================== */
-
-function RoleExplorer() {
-    const keys = Object.keys(ROLES) as RoleKey[];
-    const [role, setRole] = useState<RoleKey>("Intern");
-    const current = ROLES[role];
-
-    const onKeyDown = (event: ReactKeyboardEvent<HTMLButtonElement>, index: number) => {
-        if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
-        event.preventDefault();
-        const nextIndex =
-            event.key === "ArrowRight" ? (index + 1) % keys.length : (index - 1 + keys.length) % keys.length;
-        setRole(keys[nextIndex]);
-        document.getElementById(`role-tab-${keys[nextIndex]}`)?.focus();
-    };
-
-    return (
-        <Section id="roles" labelledBy="roles-title" className="bg-surface">
-            <Reveal>
-                <SectionHeading
-                    id="roles-title"
-                    eyebrow="Explore by role"
-                    title="Pick a role and see exactly what it can do"
-                    body="Interns, group managers, HR and Admin each get a focused workspace. Access is checked on the server for every request."
-                />
-            </Reveal>
-            <Reveal className="mt-12">
-                <div className="rounded-3xl border border-grey-100 bg-canvas p-2">
-                    <div
-                        role="tablist"
-                        aria-label="IMS roles"
-                        className="grid grid-cols-2 gap-2 sm:grid-cols-4"
-                    >
-                        {keys.map((key, index) => (
-                            <button
-                                key={key}
-                                id={`role-tab-${key}`}
-                                role="tab"
-                                type="button"
-                                aria-selected={role === key}
-                                aria-controls="role-panel"
-                                tabIndex={role === key ? 0 : -1}
-                                onClick={() => setRole(key)}
-                                onKeyDown={(event) => onKeyDown(event, index)}
-                                className={cn(
-                                    "rounded-2xl px-4 py-3 transition-colors duration-300 active:scale-[0.98]",
-                                    T.title3,
-                                    role === key
-                                        ? "bg-brand text-white"
-                                        : "bg-transparent text-ink-600 hover:bg-surface hover:text-ink",
-                                    "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/35",
-                                )}
-                            >
-                                {key === "GPM" ? "Group manager" : key}
-                            </button>
-                        ))}
-                    </div>
-
-                    <div
-                        id="role-panel"
-                        role="tabpanel"
-                        aria-labelledby={`role-tab-${role}`}
-                        className="mt-2 grid grid-cols-1 gap-8 rounded-2xl bg-surface p-6 sm:p-8 lg:grid-cols-[0.9fr_1.1fr]"
-                    >
-                        <div key={role} className="animate-[fadeIn_500ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
-                            <p className={cn(T.mono, "uppercase text-ink-500")}>{current.scope}</p>
-                            <h3 className={cn(T.heading3, "mt-3 text-ink")}>{current.tagline}</h3>
-                            <div className="mt-6">
-                                <Button
-                                    variant="outline"
-                                    onClick={() => scrollToId("early-access")}
-                                    endIcon={<Icon name="arrow" className="h-5 w-5" />}
-                                >
-                                    Get early access
-                                </Button>
-                            </div>
-                        </div>
-                        <ul key={`${role}-list`} className="space-y-3 animate-[fadeIn_500ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none">
-                            {current.can.map((item) => (
-                                <li key={item} className="flex items-start gap-3 rounded-xl bg-canvas px-4 py-3">
-                                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok-solid/15 text-ok-bright">
-                                        <Icon name="check" className="h-3 w-3" />
-                                    </span>
-                                    <span className={cn(T.body6, "text-ink")}>{item}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
+                    ))}
                 </div>
-            </Reveal>
-            <style>{`@keyframes fadeIn{from{opacity:0}to{opacity:1}}`}</style>
-        </Section>
+            </div>
+        </section>
     );
 }
 
@@ -1378,84 +661,60 @@ function RoleExplorer() {
 
 function HowItWorks() {
     return (
-        <Section id="how-it-works" labelledBy="how-title">
-            <Reveal>
-                <div className="mx-auto max-w-[680px] text-center">
-                    <p className={cn(T.mono, "uppercase text-brand-text")}>How it works</p>
-                    <h2 id="how-title" className={cn(T.heading2, "mt-3 text-ink")}>
-                        From first sign up to final score in three steps
-                    </h2>
-                </div>
-            </Reveal>
-            <ol className="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-3">
-                {STEPS.map((step, index) => (
-                    <li key={step.n}>
-                        <Reveal delay={index * 90} className="h-full">
-                            <div className="h-full rounded-2xl border border-grey-100 bg-surface p-6 sm:p-8">
-                                <span className={cn(T.mono, "rounded-full bg-brand/10 px-3 py-1 text-brand-text")}>
-                                    Step {step.n}
-                                </span>
-                                <h3 className={cn(T.heading6, "mt-6 text-ink")}>{step.title}</h3>
-                                <p className={cn(T.body3, "mt-3 text-ink-600")}>{step.body}</p>
-                            </div>
-                        </Reveal>
-                    </li>
-                ))}
-            </ol>
-        </Section>
+        <section id="how-it-works" className="ims-tile ims-tile--light">
+            <div className="ims-tile__inner">
+                <Reveal>
+                    <ShowcaseHead
+                        eyebrow="How it works"
+                        title="Three steps to a running batch."
+                        lead="From first registration to the last score of the cohort."
+                    />
+                </Reveal>
+
+                <ol className="ims-steps">
+                    {STEPS.map((step, index) => (
+                        <li key={step.n} className="ims-step">
+                            <Reveal delay={index * 60}>
+                                <span className="ims-step__num">{step.n}</span>
+                                <h3 className="ims-step__title">{step.title}</h3>
+                                <p className="ims-step__copy">{step.body}</p>
+                            </Reveal>
+                        </li>
+                    ))}
+                </ol>
+            </div>
+        </section>
     );
 }
 
 /* ==========================================================================
-   Activity monitoring spotlight
+   Roles — four cards on a dark tile
    ========================================================================== */
 
-function ActivitySpotlight() {
+function Roles() {
     return (
-        <section aria-labelledby="activity-title" className="bg-canvas p-2">
-            <div className="relative isolate overflow-hidden rounded-2xl bg-panel px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-                <div className="mx-auto max-w-[1200px]">
-                    <Reveal>
-                        <div className="mx-auto max-w-[680px] text-center">
-                            <p className={cn(T.mono, "uppercase text-ink-400")}>Activity monitoring</p>
-                            <h2 id="activity-title" className={cn(T.heading2, "mt-3 text-white")}>
-                                Quiet interns get noticed before they disappear
-                            </h2>
-                            <p className={cn(T.body3, "mt-4 text-ink-400")}>
-                                A scheduled job checks every user at least once an hour. These are the default thresholds, and Admin can
-                                change them.
-                            </p>
-                        </div>
-                    </Reveal>
+        <section id="roles" className="ims-tile ims-tile--dark">
+            <div className="ims-tile__inner">
+                <Reveal>
+                    <ShowcaseHead
+                        eyebrow="Roles"
+                        title="Four roles. One system."
+                        lead="Every role sees exactly what its scope allows — nothing more."
+                    />
+                </Reveal>
 
-                    <Reveal className="mt-12">
-                        <div aria-hidden="true" className="flex h-2 w-full overflow-hidden rounded-full">
-                            {ACTIVITY_STAGES.map((stage) => (
-                                <span key={stage.state} className="h-full flex-1" style={{ backgroundColor: stage.tone }} />
-                            ))}
-                        </div>
-                    </Reveal>
-
-                    <ol className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                        {ACTIVITY_STAGES.map((stage, index) => (
-                            <li key={stage.state}>
-                                <Reveal delay={index * 80} className="h-full">
-                                    <div className="h-full rounded-2xl border border-white/10 bg-[#181818] p-6">
-                                        <p className={cn(T.mono, "text-ink-400")}>{stage.hours}</p>
-                                        <p className={cn(T.heading6, "mt-3 flex items-center gap-2 text-white")}>
-                                            <span
-                                                aria-hidden="true"
-                                                className="h-2.5 w-2.5 rounded-full"
-                                                style={{ backgroundColor: stage.tone }}
-                                            />
-                                            {stage.state}
-                                        </p>
-                                        <p className={cn(T.body6, "mt-3 text-ink-400")}>{stage.body}</p>
-                                    </div>
-                                </Reveal>
-                            </li>
-                        ))}
-                    </ol>
+                <div className="ims-roles">
+                    {ROLES.map((role, index) => (
+                        <Reveal key={role.name} delay={index * 60}>
+                            <article className="ims-role">
+                                <span className="ims-role__mark" aria-hidden="true">
+                                    {role.mark}
+                                </span>
+                                <h3 className="ims-role__title">{role.name}</h3>
+                                <p className="ims-role__copy">{role.tagline}</p>
+                            </article>
+                        </Reveal>
+                    ))}
                 </div>
             </div>
         </section>
@@ -1463,144 +722,7 @@ function ActivitySpotlight() {
 }
 
 /* ==========================================================================
-   Security
-   ========================================================================== */
-
-function Security() {
-    return (
-        <Section id="security" labelledBy="security-title">
-            <Reveal>
-                <div className="mx-auto max-w-[680px] text-center">
-                    <p className={cn(T.mono, "uppercase text-brand-text")}>Security and privacy</p>
-                    <h2 id="security-title" className={cn(T.heading2, "mt-3 text-ink")}>
-                        Sensitive documents deserve careful handling
-                    </h2>
-                    <p className={cn(T.body3, "mt-4 text-ink-600")}>
-                        Aadhaar, PAN and marksheets are personal data. IMS limits who can see them and keeps a record of who did.
-                    </p>
-                </div>
-            </Reveal>
-            <ul className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {SECURITY_ITEMS.map((item, index) => (
-                    <li key={item.title}>
-                        <Reveal delay={(index % 3) * 70} className="h-full">
-                            <div className="flex h-full gap-4 rounded-2xl border border-grey-100 bg-surface p-6">
-                                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#141B2A] text-white">
-                                    <Icon name={item.icon} />
-                                </span>
-                                <div>
-                                    <h3 className={cn(T.title2, "text-ink")}>{item.title}</h3>
-                                    <p className={cn(T.body6, "mt-2 text-ink-600")}>{item.body}</p>
-                                </div>
-                            </div>
-                        </Reveal>
-                    </li>
-                ))}
-            </ul>
-        </Section>
-    );
-}
-
-/* ==========================================================================
-   Roadmap
-   ========================================================================== */
-
-function Roadmap() {
-    return (
-        <Section id="roadmap" labelledBy="roadmap-title" className="bg-surface">
-            <Reveal>
-                <div className="mx-auto max-w-[680px] text-center">
-                    <p className={cn(T.mono, "uppercase text-brand-text")}>Launching soon</p>
-                    <h2 id="roadmap-title" className={cn(T.heading2, "mt-3 text-ink")}>
-                        What ships in release 1.0 and what comes after
-                    </h2>
-                    <p className={cn(T.body3, "mt-4 text-ink-600")}>
-                        IMS is under development, so we are open about scope. Details may change before launch.
-                    </p>
-                </div>
-            </Reveal>
-            <div className="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-2">
-                <Reveal>
-                    <div className="h-full rounded-2xl border border-grey-100 bg-canvas p-6 sm:p-8">
-                        <p className={cn(T.mono, "uppercase text-ok-bright")}>In release 1.0</p>
-                        <ul className="mt-6 space-y-3">
-                            {ROADMAP_NOW.map((item) => (
-                                <li key={item} className="flex items-start gap-3">
-                                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-ok-solid/15 text-ok-bright">
-                                        <Icon name="check" className="h-3 w-3" />
-                                    </span>
-                                    <span className={cn(T.body3, "text-ink")}>{item}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </Reveal>
-                <Reveal delay={80}>
-                    <div className="h-full rounded-2xl border border-grey-100 bg-canvas p-6 sm:p-8">
-                        <p className={cn(T.mono, "uppercase text-warn")}>Later or not planned</p>
-                        <ul className="mt-6 space-y-3">
-                            {ROADMAP_LATER.map((item) => (
-                                <li key={item} className="flex items-start gap-3">
-                                    <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-warn-solid/15 text-warn">
-                                        <Icon name="clock" className="h-3 w-3" />
-                                    </span>
-                                    <span className={cn(T.body3, "text-ink")}>{item}</span>
-                                </li>
-                            ))}
-                        </ul>
-                    </div>
-                </Reveal>
-            </div>
-        </Section>
-    );
-}
-
-/* ==========================================================================
-   FAQ
-   ========================================================================== */
-
-function Faq() {
-    return (
-        <Section id="faq" labelledBy="faq-title">
-            <Reveal>
-                <div className="mx-auto max-w-[680px] text-center">
-                    <p className={cn(T.mono, "uppercase text-brand-text")}>FAQ</p>
-                    <h2 id="faq-title" className={cn(T.heading2, "mt-3 text-ink")}>
-                        Questions people ask before joining
-                    </h2>
-                </div>
-            </Reveal>
-            <div className="mx-auto mt-12 max-w-[800px] space-y-3">
-                {FAQS.map((item, index) => (
-                    <Reveal key={item.q} delay={Math.min(index * 40, 200)}>
-                        <details className="group rounded-2xl border border-grey-100 bg-surface open:border-brand/40">
-                            <summary
-                                className={cn(
-                                    "flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-6 py-4 text-ink [&::-webkit-details-marker]:hidden",
-                                    T.title2,
-                                    "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25",
-                                )}
-                            >
-                                <span>{item.q}</span>
-                                <Icon
-                                    name="chevron"
-                                    className={cn(
-                                        "h-5 w-5 text-ink-500 transition-transform duration-500 group-open:rotate-180",
-                                        EASE,
-                                    )}
-                                />
-                            </summary>
-                            <p className={cn(T.body3, "px-6 pb-6 text-ink-600")}>{item.a}</p>
-                        </details>
-                    </Reveal>
-                ))}
-            </div>
-        </Section>
-    );
-}
-
-/* ==========================================================================
-   Early access form and final CTA
+   Final CTA + waitlist
    ========================================================================== */
 
 type WaitlistPayload = { email: string; role: string };
@@ -1612,7 +734,8 @@ export interface LandingPageProps {
     onJoinWaitlist?: (payload: WaitlistPayload) => void | Promise<void>;
 }
 
-function EarlyAccess({ onJoinWaitlist }: LandingPageProps) {
+function FinalCta({ onJoinWaitlist }: LandingPageProps) {
+    const navigate = useNavigate();
     const [email, setEmail] = useState("");
     const [role, setRole] = useState<string>("");
     const [honeypot, setHoneypot] = useState("");
@@ -1664,289 +787,227 @@ function EarlyAccess({ onJoinWaitlist }: LandingPageProps) {
         }
     };
 
-    const inputBase =
-        "h-[46px] w-full rounded-xl border bg-surface px-4 font-sans text-sm font-normal text-ink outline-none placeholder:text-ink-400 focus:border-brand focus:ring-4 focus:ring-brand/10";
-
     return (
-        <section id="early-access" aria-labelledby="early-title" className="scroll-mt-4 bg-canvas p-2">
-            <div className="relative isolate overflow-hidden rounded-2xl bg-panel px-4 py-20 sm:px-6 sm:py-24 lg:px-8">
-                <img
-                    src={GRADIENT_LOGIN}
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 -z-10 h-full w-full object-cover object-center"
-                />
-                <div className="pointer-events-none absolute inset-0 -z-10 bg-black/25" />
+        <section id="get-started" className="ims-tile ims-tile--light">
+            <div className="ims-tile__inner ims-tile__inner--narrow">
+                <Reveal>
+                    <ShowcaseHead
+                        eyebrow="Early access"
+                        title="Be first in when IMS opens."
+                        lead="Join the early access list — one email when release 1.0 is ready."
+                    />
+                </Reveal>
 
-                <div className="mx-auto grid max-w-[1200px] grid-cols-1 items-center gap-12 lg:grid-cols-2">
-                    <Reveal>
-                        <div>
-                            <LaunchBadge />
-                            <h2 id="early-title" className={cn(T.heading2, "mt-6 max-w-[680px] text-white")}>
-                                Be first in when IMS opens
-                            </h2>
-                            <p className={cn(T.body3, "mt-4 max-w-[680px] text-[#D0D5DD] sm:text-lg")}>
-                                Join the early access list and we will email you when release 1.0 is ready. We only ask for your email and
-                                the role that fits you best.
-                            </p>
-                            <ul className="mt-8 space-y-3">
-                                {[
-                                    "One email when early access opens",
-                                    "Pricing is announced to this list first",
-                                    "Tell us your role so we can show what matters to you",
-                                ].map((item) => (
-                                    <li key={item} className="flex items-center gap-3 text-white">
-                                        <span className="grid h-6 w-6 place-items-center rounded-full bg-white/10">
-                                            <Icon name="check" className="h-3.5 w-3.5" />
-                                        </span>
-                                        <span className={T.body3}>{item}</span>
-                                    </li>
-                                ))}
-                            </ul>
-                        </div>
-                    </Reveal>
+                <Reveal delay={80}>
+                    <div className="ims-cta__actions">
+                        <button
+                            type="button"
+                            className="ims-btn ims-btn--primary ims-btn--lg"
+                            onClick={() => navigate("/auth/signup")}
+                        >
+                            Get Started
+                        </button>
+                    </div>
 
-                    <Reveal delay={100}>
-                        <div className="rounded-3xl border border-white/15 bg-white/10 p-2 backdrop-blur-sm">
-                            <div className="rounded-2xl bg-surface p-6 sm:p-8">
-                                {status === "success" ? (
-                                    <div role="status" className="py-8 text-center">
-                                        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-ok-solid/15 text-ok-bright">
-                                            <Icon name="check" className="h-6 w-6" />
-                                        </span>
-                                        <h3 className={cn(T.heading5, "mt-6 text-ink")}>You are on the list</h3>
-                                        <p className={cn(T.body3, "mt-2 text-ink-600")}>
-                                            We will write to {email.trim()} when IMS opens.
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <form onSubmit={handleSubmit} noValidate>
-                                        <h3 className={cn(T.heading5, "text-ink")}>Join early access</h3>
-                                        <p className={cn(T.body6, "mt-1 text-ink-600")}>It takes about ten seconds.</p>
-
-                                        <div className="mt-6 space-y-4">
-                                            <div>
-                                                <label htmlFor="ea-email" className="sr-only">
-                                                    Email address
-                                                </label>
-                                                <input
-                                                    id="ea-email"
-                                                    name="email"
-                                                    type="email"
-                                                    inputMode="email"
-                                                    autoComplete="email"
-                                                    placeholder="Enter email address"
-                                                    value={email}
-                                                    onChange={(event) => {
-                                                        setEmail(event.target.value);
-                                                        setErrors((current) => ({ ...current, email: undefined }));
-                                                        if (status === "error") setStatus("idle");
-                                                    }}
-                                                    aria-invalid={Boolean(errors.email)}
-                                                    aria-describedby={errors.email ? "ea-email-error" : undefined}
-                                                    className={cn(inputBase, errors.email ? "border-bad-line" : "border-grey-100")}
-                                                />
-                                                {errors.email ? (
-                                                    <p id="ea-email-error" className={cn(T.caption5, "mt-1.5 text-bad")}>
-                                                        {errors.email}
-                                                    </p>
-                                                ) : null}
-                                            </div>
-
-                                            <div>
-                                                <label htmlFor="ea-role" className="sr-only">
-                                                    I am
-                                                </label>
-                                                <div className="relative">
-                                                    <select
-                                                        id="ea-role"
-                                                        name="role"
-                                                        value={role}
-                                                        onChange={(event) => {
-                                                            setRole(event.target.value);
-                                                            setErrors((current) => ({ ...current, role: undefined }));
-                                                        }}
-                                                        aria-invalid={Boolean(errors.role)}
-                                                        aria-describedby={errors.role ? "ea-role-error" : undefined}
-                                                        className={cn(
-                                                            inputBase,
-                                                            "appearance-none pr-10",
-                                                            role ? "text-ink" : "text-ink-400",
-                                                            errors.role ? "border-bad-line" : "border-grey-100",
-                                                        )}
-                                                    >
-                                                        <option value="" disabled>
-                                                            I am joining as
-                                                        </option>
-                                                        {AUDIENCES.map((audience) => (
-                                                            <option key={audience} value={audience}>
-                                                                {audience}
-                                                            </option>
-                                                        ))}
-                                                    </select>
-                                                    <Icon
-                                                        name="chevron"
-                                                        className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-ink"
-                                                    />
-                                                </div>
-                                                {errors.role ? (
-                                                    <p id="ea-role-error" className={cn(T.caption5, "mt-1.5 text-bad")}>
-                                                        {errors.role}
-                                                    </p>
-                                                ) : null}
-                                            </div>
-
-                                            <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
-                                                <label htmlFor="ea-company">Company</label>
-                                                <input
-                                                    id="ea-company"
-                                                    name="company"
-                                                    tabIndex={-1}
-                                                    autoComplete="off"
-                                                    value={honeypot}
-                                                    onChange={(event) => setHoneypot(event.target.value)}
-                                                />
-                                            </div>
-                                        </div>
-
-                                        {status === "error" ? (
-                                            <p role="alert" className={cn(T.body6, "mt-4 text-bad")}>
-                                                {message}{" "}
-                                                {contactEmail ? (
-                                                    <>
-                                                        You can also write to{" "}
-                                                        <a
-                                                            href={`mailto:${contactEmail}`}
-                                                            className="font-medium text-brand-strong underline underline-offset-2"
-                                                        >
-                                                            {contactEmail}
-                                                        </a>
-                                                        .
-                                                    </>
-                                                ) : null}
-                                            </p>
-                                        ) : null}
-
-                                        <div className="mt-6">
-                                            <Button
-                                                type="submit"
-                                                fullWidth
-                                                loading={status === "loading"}
-                                                loadingLabel="Joining"
-                                                endIcon={<Icon name="arrow" className="h-6 w-6" />}
-                                            >
-                                                Join early access
-                                            </Button>
-                                        </div>
-                                        <p className={cn(T.body6, "mt-4 text-center text-ink-500")}>
-                                            We use your email only to tell you about the IMS launch.
-                                        </p>
-                                    </form>
-                                )}
+                    {status === "success" ? (
+                        <div className="ims-form" role="status">
+                            <div className="ims-form__success">
+                                <p className="ims-form__success-title">You are on the list</p>
+                                <p className="ims-form__success-copy">
+                                    We will write to {email.trim()} when IMS opens.
+                                </p>
                             </div>
                         </div>
-                    </Reveal>
-                </div>
+                    ) : (
+                        <form className="ims-form" onSubmit={handleSubmit} noValidate>
+                            <p className="ims-form__title">Join early access</p>
+                            <p className="ims-form__hint">It takes about ten seconds.</p>
+
+                            <div className="ims-form__row">
+                                <label htmlFor="ea-email" className="sr-only">
+                                    Email address
+                                </label>
+                                <input
+                                    id="ea-email"
+                                    name="email"
+                                    type="email"
+                                    inputMode="email"
+                                    autoComplete="email"
+                                    placeholder="Enter email address"
+                                    value={email}
+                                    onChange={(event) => {
+                                        setEmail(event.target.value);
+                                        setErrors((current) => ({ ...current, email: undefined }));
+                                        if (status === "error") setStatus("idle");
+                                    }}
+                                    aria-invalid={Boolean(errors.email)}
+                                    aria-describedby={errors.email ? "ea-email-error" : undefined}
+                                    className={cn("ims-input", errors.email && "ims-input--error")}
+                                />
+
+                                <label htmlFor="ea-role" className="sr-only">
+                                    I am
+                                </label>
+                                <select
+                                    id="ea-role"
+                                    name="role"
+                                    value={role}
+                                    onChange={(event) => {
+                                        setRole(event.target.value);
+                                        setErrors((current) => ({ ...current, role: undefined }));
+                                    }}
+                                    aria-invalid={Boolean(errors.role)}
+                                    aria-describedby={errors.role ? "ea-role-error" : undefined}
+                                    className={cn(
+                                        "ims-input ims-input--select",
+                                        errors.role && "ims-input--error",
+                                    )}
+                                >
+                                    <option value="" disabled>
+                                        I am joining as
+                                    </option>
+                                    {AUDIENCES.map((audience) => (
+                                        <option key={audience} value={audience}>
+                                            {audience}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                <button
+                                    type="submit"
+                                    className="ims-btn ims-btn--primary"
+                                    disabled={status === "loading"}
+                                >
+                                    {status === "loading" ? "Joining" : "Join early access"}
+                                </button>
+                            </div>
+
+                            <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
+                                <label htmlFor="ea-company">Company</label>
+                                <input
+                                    id="ea-company"
+                                    name="company"
+                                    tabIndex={-1}
+                                    autoComplete="off"
+                                    value={honeypot}
+                                    onChange={(event) => setHoneypot(event.target.value)}
+                                />
+                            </div>
+
+                            {errors.email ? (
+                                <p id="ea-email-error" className="ims-form__error">
+                                    {errors.email}
+                                </p>
+                            ) : null}
+                            {errors.role ? (
+                                <p id="ea-role-error" className="ims-form__error">
+                                    {errors.role}
+                                </p>
+                            ) : null}
+                            {status === "error" ? (
+                                <p role="alert" className="ims-form__error">
+                                    {message}{" "}
+                                    {contactEmail ? (
+                                        <>
+                                            You can also write to{" "}
+                                            <a href={`mailto:${contactEmail}`} className="ims-nav__link" style={{ color: "var(--ims-primary)", fontSize: 14 }}>
+                                                {contactEmail}
+                                            </a>
+                                            .
+                                        </>
+                                    ) : null}
+                                </p>
+                            ) : null}
+
+                            <p className="ims-form__legal">
+                                We use your email only to tell you about the IMS launch.
+                            </p>
+                        </form>
+                    )}
+                </Reveal>
             </div>
         </section>
     );
 }
 
 /* ==========================================================================
-   Footer
+   Footer — {component.footer}: parchment, dense links at 2.41 leading
    ========================================================================== */
 
 function Footer() {
     const navigate = useNavigate();
-    const year = new Date().getFullYear();
-    const linkClass = cn(
-        "rounded-lg text-left text-ink-400 transition-colors duration-300 hover:text-white",
-        T.body6,
-        "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30",
-    );
+    const [year] = useState(() => new Date().getFullYear());
 
     return (
-        <footer className="bg-canvas p-2 pt-0">
-            <div className="rounded-2xl bg-panel px-4 py-16 text-white sm:px-6 lg:px-8">
-                <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-12 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <span className="grid h-8 w-8 place-items-center rounded-lg bg-surface text-white">
-                                <img src="https://i.ibb.co/S73b3Rzt/weborium-logo-8k-transparent.png" alt="weborium_labs_logo" />
-                            </span>
-                        </div>
-                        <p className={cn(T.body6, "mt-4 max-w-[320px] text-ink-400")}>
-                            Run internship batches with clear owners, clear records and fewer spreadsheets. Launching soon.
-                        </p>
-                        <div className="mt-8 flex items-center gap-3">
-                            <span className={cn(T.mono, "uppercase text-white")}>Powered by</span>
-                            <WeboriumMark />
-                        </div>
-                    </div>
-
-                    <nav aria-label="Product">
-                        <p className={cn(T.mono, "uppercase text-ink-400")}>Product</p>
-                        <ul className="mt-4 space-y-3">
-                            {NAV_LINKS.map((link) => (
-                                <li key={link.id}>
-                                    <a
-                                        href={`#${link.id}`}
-                                        onClick={(event) => {
-                                            event.preventDefault();
-                                            scrollToId(link.id);
-                                        }}
-                                        className={linkClass}
-                                    >
-                                        {link.label}
-                                    </a>
-                                </li>
-                            ))}
-                        </ul>
-                    </nav>
-
-                    <nav aria-label="Account">
-                        <p className={cn(T.mono, "uppercase text-ink-400")}>Account</p>
-                        <ul className="mt-4 space-y-3">
-                            <li>
-                                <button type="button" onClick={() => navigate("/login")} className={linkClass}>
-                                    Log in
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" onClick={() => navigate("/signup")} className={linkClass}>
-                                    Create account
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" onClick={() => scrollToId("early-access")} className={linkClass}>
-                                    Early access
-                                </button>
-                            </li>
-                        </ul>
-                    </nav>
-
-                    <nav aria-label="Legal">
-                        <p className={cn(T.mono, "uppercase text-ink-400")}>Legal</p>
-                        <ul className="mt-4 space-y-3">
-                            <li>
-                                <button type="button" onClick={() => navigate("/terms")} className={linkClass}>
-                                    Terms and services
-                                </button>
-                            </li>
-                            <li>
-                                <button type="button" onClick={() => navigate("/privacy")} className={linkClass}>
-                                    Privacy policy
-                                </button>
-                            </li>
-                        </ul>
-                    </nav>
+        <footer className="ims-footer">
+            <div className="ims-footer__inner">
+                <div className="ims-footer__brand">
+                    <WeboriumMark fill="#1d1d1f" />
+                    <p className="ims-footer__tag">IMS — Internship Management System</p>
                 </div>
 
-                <div className="mx-auto mt-12 flex max-w-[1200px] flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <p className={cn(T.caption4, "text-ink-400")}>© {year} Weborium Labs. All rights reserved.</p>
-                    <p className={cn(T.caption4, "text-ink-400")}>
-                        IMS is under development. Features may change before release 1.0.
-                    </p>
+                <nav className="ims-footer__cols" aria-label="Footer">
+                    <div>
+                        <p className="ims-footer__heading">Product</p>
+                        {NAV_LINKS.map((link) => (
+                            <button
+                                key={link.id}
+                                type="button"
+                                className="ims-footer__link"
+                                onClick={() => scrollToId(link.id)}
+                            >
+                                {link.label}
+                            </button>
+                        ))}
+                        <button
+                            type="button"
+                            className="ims-footer__link"
+                            onClick={() => scrollToId("roles")}
+                        >
+                            Roles
+                        </button>
+                    </div>
+
+                    <div>
+                        <p className="ims-footer__heading">Account</p>
+                        <button
+                            type="button"
+                            className="ims-footer__link"
+                            onClick={() => navigate("/auth/login")}
+                        >
+                            Sign In
+                        </button>
+                        <button
+                            type="button"
+                            className="ims-footer__link"
+                            onClick={() => navigate("/auth/signup")}
+                        >
+                            Get Started
+                        </button>
+                        <button
+                            type="button"
+                            className="ims-footer__link"
+                            onClick={() => scrollToId("get-started")}
+                        >
+                            Early access
+                        </button>
+                    </div>
+
+                    <div>
+                        <p className="ims-footer__heading">Legal</p>
+                        <button
+                            type="button"
+                            className="ims-footer__link"
+                            onClick={() => navigate("/terms-and-services")}
+                        >
+                            Terms &amp; Services
+                        </button>
+                    </div>
+                </nav>
+
+                <div className="ims-footer__legal">
+                    <p>© {year} Weborium Labs. All rights reserved.</p>
+                    <p>IMS is under development. Features may change before release 1.0.</p>
                 </div>
             </div>
         </footer>
@@ -1961,39 +1022,24 @@ export default function LandingPage({ onJoinWaitlist }: LandingPageProps) {
     useDocumentTitle(SEO_TITLE);
     useSeo();
 
-    const sectionIds = [...NAV_LINKS.map((link) => link.id), "early-access"] as const;
-    const active = useActiveSection(sectionIds);
-
     return (
-        <div
-            className="min-h-[100svh] w-full overflow-x-hidden bg-canvas text-ink antialiased"
-            style={{ fontFamily: "'Geist', ui-sans-serif, system-ui, sans-serif" }}
-        >
+        <div className="ims-landing">
             <a
                 href="#main"
-                className={cn(
-                    "sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-xl focus:bg-brand focus:px-4 focus:py-3 focus:text-white",
-                    T.title4,
-                )}
+                className="ims-skip"
             >
                 Skip to content
             </a>
 
-            <Nav active={active} />
+            <Nav />
 
             <main id="main">
                 <Hero />
-                <TrustStrip />
-                <ProblemSolution />
-                <TaglineReveal />
+                <ProductShowcase />
                 <Features />
-                <RoleExplorer />
                 <HowItWorks />
-                <ActivitySpotlight />
-                <Security />
-                <Roadmap />
-                <Faq />
-                <EarlyAccess onJoinWaitlist={onJoinWaitlist} />
+                <Roles />
+                <FinalCta onJoinWaitlist={onJoinWaitlist} />
             </main>
 
             <Footer />

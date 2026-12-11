@@ -1,10 +1,10 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes } from 'node:crypto';
 
-import type { Profile } from "passport-google-oauth20";
+import type { Profile } from 'passport-google-oauth20';
 
-import { AuthType, Prisma, type User } from "../generated/prisma/client.js";
-import { prisma } from "../lib/prisma.js";
-import { ApiError } from "../utils/ApiError.js";
+import { AuthType, Prisma, type User } from '../generated/prisma/client.js';
+import { prisma } from '../lib/prisma.js';
+import { ApiError } from '../utils/ApiError.js';
 
 /**
  * Google identity resolution.
@@ -24,101 +24,82 @@ import { ApiError } from "../utils/ApiError.js";
  */
 
 const GOOGLE_SIGNUP_ROLE_MAP = {
-    Intern: "INTERN",
-    Group_manager: "GPM",
-    HR: "HR",
+  Intern: 'INTERN',
+  Group_manager: 'GPM',
+  HR: 'HR',
 } as const;
 
 type GoogleSignupRole = keyof typeof GOOGLE_SIGNUP_ROLE_MAP;
 
-function getGoogleSignupRole(
-    role: unknown,
-): (typeof GOOGLE_SIGNUP_ROLE_MAP)[GoogleSignupRole] {
-    if (
-        typeof role !== "string" ||
-        !Object.prototype.hasOwnProperty.call(
-            GOOGLE_SIGNUP_ROLE_MAP,
-            role,
-        )
-    ) {
-        throw new ApiError(400, "Invalid or missing signup role.", [
-            { code: "INVALID_ROLE" },
-        ]);
-    }
+function getGoogleSignupRole(role: unknown): (typeof GOOGLE_SIGNUP_ROLE_MAP)[GoogleSignupRole] {
+  if (typeof role !== 'string' || !Object.prototype.hasOwnProperty.call(GOOGLE_SIGNUP_ROLE_MAP, role)) {
+    throw new ApiError(400, 'Invalid or missing signup role.', [{ code: 'INVALID_ROLE' }]);
+  }
 
-    return GOOGLE_SIGNUP_ROLE_MAP[role as GoogleSignupRole];
+  return GOOGLE_SIGNUP_ROLE_MAP[role as GoogleSignupRole];
 }
 
 const generateUsername = async (displayName: string): Promise<string> => {
-    const base =
-        displayName
-            .toLowerCase()
-            .trim()
-            .replace(/[^a-z0-9]+/g, ".")
-            .replace(/^\.+|\.+$/g, "")
-            .slice(0, 24) || "intern";
+  const base =
+    displayName
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, '.')
+      .replace(/^\.+|\.+$/g, '')
+      .slice(0, 24) || 'intern';
 
-    for (let attempt = 0; attempt < 5; attempt++) {
-        const candidate = `${base}.${randomBytes(3).toString("hex")}`;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const candidate = `${base}.${randomBytes(3).toString('hex')}`;
 
-        const existing = await prisma.user.findUnique({
-            where: { username: candidate },
-            select: { id: true },
-        });
-
-        if (!existing) {
-            return candidate;
-        }
-    }
-
-    throw new ApiError(500, "Unable to generate a unique username.");
-};
-
-const touchLoginActivity = (
-    user: User,
-    photoUrl: string | null,
-): Promise<User> =>
-    prisma.user.update({
-        where: { id: user.id },
-        data: {
-            lastLoginAt: new Date(),
-            lastActivityAt: new Date(),
-            photoUrl,
-        },
+    const existing = await prisma.user.findUnique({
+      where: { username: candidate },
+      select: { id: true },
     });
 
+    if (!existing) {
+      return candidate;
+    }
+  }
+
+  throw new ApiError(500, 'Unable to generate a unique username.');
+};
+
+const touchLoginActivity = (user: User, photoUrl: string | null): Promise<User> =>
+  prisma.user.update({
+    where: { id: user.id },
+    data: {
+      lastLoginAt: new Date(),
+      lastActivityAt: new Date(),
+      photoUrl,
+    },
+  });
+
 export interface GoogleSignupProfile {
-    googleId: string;
-    email: string;
-    displayName: string;
-    photoUrl: string | null;
+  googleId: string;
+  email: string;
+  displayName: string;
+  photoUrl: string | null;
 }
 
 /** Validates the Google profile once, before any lookup or write. */
 const parseGoogleProfile = (profile: Profile): GoogleSignupProfile => {
-    const googleId = profile.id;
-    const email = profile.emails?.[0]?.value?.trim().toLowerCase();
-    const displayName = profile.displayName?.trim();
-    const photoUrl = profile.photos?.[0]?.value ?? null;
+  const googleId = profile.id;
+  const email = profile.emails?.[0]?.value?.trim().toLowerCase();
+  const displayName = profile.displayName?.trim();
+  const photoUrl = profile.photos?.[0]?.value ?? null;
 
-    if (!googleId || !email || !displayName) {
-        throw new ApiError(400, "Google profile is incomplete.", [
-            { code: "PROFILE_INCOMPLETE" },
-        ]);
-    }
+  if (!googleId || !email || !displayName) {
+    throw new ApiError(400, 'Google profile is incomplete.', [{ code: 'PROFILE_INCOMPLETE' }]);
+  }
 
-    if (profile._json?.email_verified !== true) {
-        throw new ApiError(403, "Google email address is not verified.", [
-            { code: "GOOGLE_EMAIL_UNVERIFIED" },
-        ]);
-    }
+  if (profile._json?.email_verified !== true) {
+    throw new ApiError(403, 'Google email address is not verified.', [{ code: 'GOOGLE_EMAIL_UNVERIFIED' }]);
+  }
 
-    return { googleId, email, displayName, photoUrl };
+  return { googleId, email, displayName, photoUrl };
 };
 
-export type GoogleLoginResolution =
-    | { kind: "existing"; user: User }
-    | { kind: "new"; profile: GoogleSignupProfile };
+export type GoogleLoginResolution = { kind: 'existing'; user: User } | { kind: 'new'; profile: GoogleSignupProfile };
 
 /**
  * Resolves a Google identity **without creating anything**.
@@ -132,41 +113,37 @@ export type GoogleLoginResolution =
  * Everything throws with the same codes as before, so the callback's safe
  * redirect mapping is unaffected.
  */
-export const resolveGoogleLogin = async (
-    profile: Profile,
-): Promise<GoogleLoginResolution> => {
-    const parsed = parseGoogleProfile(profile);
+export const resolveGoogleLogin = async (profile: Profile): Promise<GoogleLoginResolution> => {
+  const parsed = parseGoogleProfile(profile);
 
-    const existingGoogleUser = await prisma.user.findUnique({
-        where: { googleId: parsed.googleId },
-    });
+  const existingGoogleUser = await prisma.user.findUnique({
+    where: { googleId: parsed.googleId },
+  });
 
-    if (existingGoogleUser) {
-        if (!existingGoogleUser.activeStatus) {
-            throw new ApiError(403, "Your account is inactive.", [
-                { code: "ACCOUNT_INACTIVE" },
-            ]);
-        }
-
-        return {
-            kind: "existing",
-            user: await touchLoginActivity(existingGoogleUser, parsed.photoUrl),
-        };
+  if (existingGoogleUser) {
+    if (!existingGoogleUser.activeStatus) {
+      throw new ApiError(403, 'Your account is inactive.', [{ code: 'ACCOUNT_INACTIVE' }]);
     }
 
-    const existingEmailUser = await prisma.user.findUnique({
-        where: { email: parsed.email },
-    });
+    return {
+      kind: 'existing',
+      user: await touchLoginActivity(existingGoogleUser, parsed.photoUrl),
+    };
+  }
 
-    if (existingEmailUser) {
-        throw new ApiError(
-            409,
-            "An account with this email already exists. Sign in using your existing credentials before linking Google.",
-            [{ code: "ACCOUNT_EXISTS" }],
-        );
-    }
+  const existingEmailUser = await prisma.user.findUnique({
+    where: { email: parsed.email },
+  });
 
-    return { kind: "new", profile: parsed };
+  if (existingEmailUser) {
+    throw new ApiError(
+      409,
+      'An account with this email already exists. Sign in using your existing credentials before linking Google.',
+      [{ code: 'ACCOUNT_EXISTS' }],
+    );
+  }
+
+  return { kind: 'new', profile: parsed };
 };
 
 /**
@@ -177,61 +154,54 @@ export const resolveGoogleLogin = async (
  * account still fails with `ACCOUNT_EXISTS` — this endpoint can therefore
  * never be used to take over an existing password account.
  */
-export const createGoogleUser = async (
-    profile: GoogleSignupProfile,
-    requestedRole: unknown,
-): Promise<User> => {
-    const { googleId, email, displayName, photoUrl } = profile;
-    const role = getGoogleSignupRole(requestedRole);
-    const username = await generateUsername(displayName);
+export const createGoogleUser = async (profile: GoogleSignupProfile, requestedRole: unknown): Promise<User> => {
+  const { googleId, email, displayName, photoUrl } = profile;
+  const role = getGoogleSignupRole(requestedRole);
+  const username = await generateUsername(displayName);
 
-    try {
-        return await prisma.user.create({
-            data: {
-                googleId,
-                email,
-                username,
-                photoUrl,
-                authType: AuthType.GOOGLE,
-                role,
-                activeStatus: true,
-                lastLoginAt: new Date(),
-                lastActivityAt: new Date(),
-            },
-        });
-    } catch (error) {
-        // Recover only when another callback created this Google user.
-        const racedUser = await prisma.user.findUnique({
-            where: { googleId },
-        });
+  try {
+    return await prisma.user.create({
+      data: {
+        googleId,
+        email,
+        username,
+        photoUrl,
+        authType: AuthType.GOOGLE,
+        role,
+        activeStatus: true,
+        lastLoginAt: new Date(),
+        lastActivityAt: new Date(),
+      },
+    });
+  } catch (error) {
+    // Recover only when another callback created this Google user.
+    const racedUser = await prisma.user.findUnique({
+      where: { googleId },
+    });
 
-        if (racedUser) {
-            if (!racedUser.activeStatus) {
-                throw new ApiError(403, "Your account is inactive.", [
-                    { code: "ACCOUNT_INACTIVE" },
-                ]);
-            }
+    if (racedUser) {
+      if (!racedUser.activeStatus) {
+        throw new ApiError(403, 'Your account is inactive.', [{ code: 'ACCOUNT_INACTIVE' }]);
+      }
 
-            return touchLoginActivity(racedUser, photoUrl);
-        }
-
-        // Two different Google identities racing on one email: report the
-        // conflict, but never mislabel unrelated failures (connectivity,
-        // username race) as a 409.
-        const isUniqueViolation =
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === "P2002";
-
-        if (isUniqueViolation) {
-            throw new ApiError(
-                409,
-                "An account with this email already exists. Sign in using your existing credentials before linking Google.",
-                [{ code: "ACCOUNT_EXISTS" }],
-            );
-        }
-
-        throw error;
+      return touchLoginActivity(racedUser, photoUrl);
     }
+
+    // Two different Google identities racing on one email: report the
+    // conflict, but never mislabel unrelated failures (connectivity,
+    // username race) as a 409.
+    const isUniqueViolation = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+    if (isUniqueViolation) {
+      throw new ApiError(
+        409,
+        'An account with this email already exists. Sign in using your existing credentials before linking Google.',
+        [{ code: 'ACCOUNT_EXISTS' }],
+      );
+    }
+
+    throw error;
+  }
 };
 
 /* -------------------------------------------------------------------------- */
@@ -252,102 +222,83 @@ export const createGoogleUser = async (
  * Runs in a transaction so a concurrent link of the same googleId loses the
  * race cleanly (unique index on User.googleId).
  */
-export const linkGoogleAccount = async (
-    userId: string,
-    profile: Profile,
-): Promise<User> => {
-    const googleId = profile.id;
-    const email = profile.emails?.[0]?.value?.trim().toLowerCase();
-    const photoUrl = profile.photos?.[0]?.value ?? null;
-    const googleEmailVerified = profile._json?.email_verified === true;
+export const linkGoogleAccount = async (userId: string, profile: Profile): Promise<User> => {
+  const googleId = profile.id;
+  const email = profile.emails?.[0]?.value?.trim().toLowerCase();
+  const photoUrl = profile.photos?.[0]?.value ?? null;
+  const googleEmailVerified = profile._json?.email_verified === true;
 
-    if (!googleId || !email) {
-        throw new ApiError(400, "Google profile is incomplete.", [
-            { code: "PROFILE_INCOMPLETE" },
+  if (!googleId || !email) {
+    throw new ApiError(400, 'Google profile is incomplete.', [{ code: 'PROFILE_INCOMPLETE' }]);
+  }
+
+  if (!googleEmailVerified) {
+    throw new ApiError(403, 'Google email address is not verified.', [{ code: 'GOOGLE_EMAIL_UNVERIFIED' }]);
+  }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { id: userId } });
+
+      if (!user) {
+        throw new ApiError(401, 'Invalid session.');
+      }
+
+      if (!user.activeStatus) {
+        throw new ApiError(403, 'Your account is inactive.', [{ code: 'ACCOUNT_INACTIVE' }]);
+      }
+
+      // Idempotent: already linked to this very account.
+      if (user.googleId === googleId) {
+        return user;
+      }
+
+      if (user.googleId !== null) {
+        throw new ApiError(409, 'A different Google account is already linked to this profile.', [
+          { code: 'ALREADY_LINKED' },
         ]);
-    }
+      }
 
-    if (!googleEmailVerified) {
-        throw new ApiError(403, "Google email address is not verified.", [
-            { code: "GOOGLE_EMAIL_UNVERIFIED" },
+      if (user.email.toLowerCase() !== email) {
+        throw new ApiError(
+          400,
+          'This Google account uses a different email address. Link the Google account that matches your profile email.',
+          [{ code: 'EMAIL_MISMATCH' }],
+        );
+      }
+
+      // Refuse to steal an identity that already belongs to someone else.
+      const owner = await tx.user.findUnique({
+        where: { googleId },
+        select: { id: true },
+      });
+
+      if (owner && owner.id !== userId) {
+        throw new ApiError(409, 'This Google account is already linked to another user.', [
+          { code: 'GOOGLE_ALREADY_LINKED' },
         ]);
+      }
+
+      return tx.user.update({
+        where: { id: userId },
+        data: {
+          googleId,
+          // Adopt the Google photo only when the account has none.
+          ...(user.photoUrl === null && photoUrl ? { photoUrl } : {}),
+        },
+      });
+    });
+  } catch (error) {
+    // Two concurrent links of the same googleId: the loser hits the
+    // unique index instead of the pre-check above.
+    const isGoogleIdRace = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+
+    if (isGoogleIdRace) {
+      throw new ApiError(409, 'This Google account is already linked to another user.', [
+        { code: 'GOOGLE_ALREADY_LINKED' },
+      ]);
     }
 
-    try {
-        return await prisma.$transaction(async (tx) => {
-            const user = await tx.user.findUnique({ where: { id: userId } });
-
-            if (!user) {
-                throw new ApiError(401, "Invalid session.");
-            }
-
-            if (!user.activeStatus) {
-                throw new ApiError(403, "Your account is inactive.", [
-                    { code: "ACCOUNT_INACTIVE" },
-                ]);
-            }
-
-            // Idempotent: already linked to this very account.
-            if (user.googleId === googleId) {
-                return user;
-            }
-
-            if (user.googleId !== null) {
-                throw new ApiError(
-                    409,
-                    "A different Google account is already linked to this profile.",
-                    [{ code: "ALREADY_LINKED" }],
-                );
-            }
-
-            if (user.email.toLowerCase() !== email) {
-                throw new ApiError(
-                    400,
-                    "This Google account uses a different email address. Link the Google account that matches your profile email.",
-                    [{ code: "EMAIL_MISMATCH" }],
-                );
-            }
-
-            // Refuse to steal an identity that already belongs to someone else.
-            const owner = await tx.user.findUnique({
-                where: { googleId },
-                select: { id: true },
-            });
-
-            if (owner && owner.id !== userId) {
-                throw new ApiError(
-                    409,
-                    "This Google account is already linked to another user.",
-                    [{ code: "GOOGLE_ALREADY_LINKED" }],
-                );
-            }
-
-            return tx.user.update({
-                where: { id: userId },
-                data: {
-                    googleId,
-                    // Adopt the Google photo only when the account has none.
-                    ...(user.photoUrl === null && photoUrl
-                        ? { photoUrl }
-                        : {}),
-                },
-            });
-        });
-    } catch (error) {
-        // Two concurrent links of the same googleId: the loser hits the
-        // unique index instead of the pre-check above.
-        const isGoogleIdRace =
-            error instanceof Prisma.PrismaClientKnownRequestError &&
-            error.code === "P2002";
-
-        if (isGoogleIdRace) {
-            throw new ApiError(
-                409,
-                "This Google account is already linked to another user.",
-                [{ code: "GOOGLE_ALREADY_LINKED" }],
-            );
-        }
-
-        throw error;
-    }
+    throw error;
+  }
 };
