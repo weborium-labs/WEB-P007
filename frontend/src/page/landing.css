@@ -31,8 +31,8 @@
   --ims-product-shadow: rgba(0, 0, 0, 0.22) 3px 5px 30px 0;
 
   /* --- type (DESIGN.md: typography.*) --- */
-  --ims-font-display: "SF Pro Display", system-ui, -apple-system, "Inter", sans-serif;
-  --ims-font-text: "SF Pro Text", system-ui, -apple-system, "Inter", sans-serif;
+  --ims-font-display: 'SF Pro Display', system-ui, -apple-system, 'Inter', sans-serif;
+  --ims-font-text: 'SF Pro Text', system-ui, -apple-system, 'Inter', sans-serif;
 
   /* --- layout --- */
   --ims-nav-h: 44px;
@@ -315,11 +315,11 @@
   transition: transform 200ms ease;
 }
 
-.ims-nav__toggle[aria-expanded="true"] span:first-child {
+.ims-nav__toggle[aria-expanded='true'] span:first-child {
   transform: translateY(3px) rotate(45deg);
 }
 
-.ims-nav__toggle[aria-expanded="true"] span:last-child {
+.ims-nav__toggle[aria-expanded='true'] span:last-child {
   transform: translateY(-3px) rotate(-45deg);
 }
 
@@ -1086,7 +1086,6 @@
   .ims-tile__inner--split-reverse .ims-tile__head {
     order: 0;
   }
-
 }
 
 /* 833px — nav collapses to a hamburger tray; tiles tighten. */

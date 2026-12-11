@@ -1,34 +1,26 @@
-import {
-  BrowserRouter,
-  Link,
-  Navigate,
-  Outlet,
-  Route,
-  Routes,
-  useNavigate,
-} from "react-router-dom";
+import { BrowserRouter, Link, Navigate, Outlet, Route, Routes, useNavigate } from 'react-router-dom';
 
-import SignupPage from "./page/SignupPage";
-import LoginPage from "./page/LoginPage";
-import { useEffect } from "react";
-import AOS from "aos";
-import "aos/dist/aos.css";
-import LandingPage from "./page/LandingPage";
-import Sidebar from "./component/sidebar/Sidebar";
-import InternDashboard from "./page/dashboards/intern/InternDashboard"
-import GroupManagerDashboard from "./page/dashboards/gpm/GroupManagerDashboard";
-import HrDashboard from "./page/dashboards/hr/HrDashboard";
-import AdminDashboard from "./page/dashboards/admin/AdminDashboard";
-import CaptureToken from "./component/auth/CaptureToken";
-import AuthFailurePage from "./page/AuthFailurePage";
-import GoogleSignupRolePage from "./page/GoogleSignupRolePage";
-import ProfilePage from "./page/ProfilePage";
-import { ProtectedRoute } from "./component/ProtectedRoute";
-import { RequireRole } from "./component/RequireRole";
-import UsersPage from "./page/admin/UsersPage";
-import UserDetailPage from "./page/admin/UserDetailPage";
-import { dashboardPathForRole } from "./lib/routes";
-import { useAuthStore } from "./store/auth.store";
+import SignupPage from './page/SignupPage';
+import LoginPage from './page/LoginPage';
+import { useEffect } from 'react';
+import AOS from 'aos';
+import 'aos/dist/aos.css';
+import LandingPage from './page/LandingPage';
+import Sidebar from './component/sidebar/Sidebar';
+import InternDashboard from './page/dashboards/intern/InternDashboard';
+import GroupManagerDashboard from './page/dashboards/gpm/GroupManagerDashboard';
+import HrDashboard from './page/dashboards/hr/HrDashboard';
+import AdminDashboard from './page/dashboards/admin/AdminDashboard';
+import CaptureToken from './component/auth/CaptureToken';
+import AuthFailurePage from './page/AuthFailurePage';
+import GoogleSignupRolePage from './page/GoogleSignupRolePage';
+import ProfilePage from './page/ProfilePage';
+import { ProtectedRoute } from './component/ProtectedRoute';
+import { RequireRole } from './component/RequireRole';
+import UsersPage from './page/admin/UsersPage';
+import UserDetailPage from './page/admin/UserDetailPage';
+import { dashboardPathForRole } from './lib/routes';
+import { useAuthStore } from './store/auth.store';
 
 /**
  * Shared app shell: sidebar + page area in one flex row, so everything
@@ -54,10 +46,7 @@ function SignupRoute() {
   const navigate = useNavigate();
 
   return (
-    <SignupPage
-      onNavigateToLogin={() => navigate("/auth/login")}
-      onOpenTerms={() => navigate("/terms-and-services")}
-    />
+    <SignupPage onNavigateToLogin={() => navigate('/auth/login')} onOpenTerms={() => navigate('/terms-and-services')} />
   );
 }
 
@@ -90,7 +79,7 @@ function DashboardRedirect() {
     return <Navigate to="/auth/login" replace />;
   }
 
-  return <Navigate to={dashboardPathForRole(role ?? "INTERN")} replace />;
+  return <Navigate to={dashboardPathForRole(role ?? 'INTERN')} replace />;
 }
 
 /**
@@ -102,13 +91,11 @@ function TermsAndServicesRoute() {
   return (
     <main className="min-h-screen bg-canvas px-5 py-12 text-ink sm:px-8">
       <article className="mx-auto w-full max-w-3xl rounded-2xl bg-surface p-6 shadow-sm sm:p-10">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-          Terms &amp; Services
-        </h1>
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Terms &amp; Services</h1>
 
         <p className="mt-4 text-sm leading-6 text-ink-500">
-          Your approved Terms &amp; Services content will appear here. Replace
-          this placeholder before publishing the application.
+          Your approved Terms &amp; Services content will appear here. Replace this placeholder before publishing the
+          application.
         </p>
 
         <Link
@@ -144,10 +131,7 @@ export default function App() {
             <Route path="/auth/failure" element={<AuthFailurePage />} />
             {/* Google sign-up pause: a brand-new identity picks its role here
                 before any account exists. */}
-            <Route
-              path="/auth/google/role"
-              element={<GoogleSignupRolePage />}
-            />
+            <Route path="/auth/google/role" element={<GoogleSignupRolePage />} />
 
             {/* Role dashboards — every authenticated entry point resolves
                 through `dashboardPathForRole` (login, OAuth, /dashboard). */}
@@ -157,7 +141,7 @@ export default function App() {
               <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />
               <Route path="/hr/dashboard" element={<HrDashboard />} />
               {/* Admin surface — gated by role on top of authentication. */}
-              <Route element={<RequireRole roles={["ADMIN"]} />}>
+              <Route element={<RequireRole roles={['ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<UsersPage />} />
                 <Route path="/admin/users/:userId" element={<UserDetailPage />} />
@@ -166,10 +150,7 @@ export default function App() {
             </Route>
 
             {/* Public legal page */}
-            < Route
-              path="/terms-and-services"
-              element={<TermsAndServicesRoute />}
-            />
+            <Route path="/terms-and-services" element={<TermsAndServicesRoute />} />
 
             {/* Back-compat aliases for older links */}
             <Route path="/login" element={<Navigate to="/auth/login" replace />} />
