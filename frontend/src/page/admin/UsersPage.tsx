@@ -21,9 +21,8 @@ import { useAuthStore } from '../../store/auth.store';
 import type { ApiClientError } from '../../api/apiClient';
 import type { AdminUserListItem } from '../../lib/admin.schemas';
 
-/** Rows per page — mirrors the backend default (`DEFAULT_PAGE_SIZE`). */
+
 const PAGE_SIZE = 10;
-/** How long the search box waits after the last keystroke before querying. */
 const SEARCH_DEBOUNCE_MS = 400;
 
 interface SearchState {
@@ -46,23 +45,13 @@ const toSearchState = (params: URLSearchParams): SearchState => {
   return parsed.success ? parsed.data : { page: 1, q: '', status: 'all', sort: 'newest' };
 };
 
-/**
- * Admin user directory: search, role / status filters, sorting, pagination
- * and inline role + activation management.
- *
- * All view state lives in the URL (`?q=&role=&status=&sort=&page=`), so a
- * refresh, a shared link or the back button restores the exact view, and the
- * React Query cache is keyed by the same params.
- */
+
 export default function UsersPage() {
   useDocumentTitle('Users');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUserId = useAuthStore((s) => s.user?.id);
-
   const state = useMemo(() => toSearchState(searchParams), [searchParams]);
-
-  /** Controlled input; the URL only updates after the debounce settles. */
   const [searchInput, setSearchInput] = useState(state.q);
   const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
 
@@ -78,7 +67,6 @@ export default function UsersPage() {
         }
       }
 
-      // Any filter change invalidates the current page index.
       if (!('page' in patch)) next.delete('page');
 
       setSearchParams(next, { replace: options.replace ?? true });
@@ -86,18 +74,12 @@ export default function UsersPage() {
     [searchParams, setSearchParams],
   );
 
-  // Keep the input in step when the URL changes under us (back / forward).
-  // Skipped when the URL change came from this input's own debounce, so an
-  // in-flight keystroke is never overwritten. Adjusted during render
-  // (React's "adjusting state when props change" pattern) rather than in an
-  // effect, which would cascade an extra render on every URL change.
   const [lastSyncedQ, setLastSyncedQ] = useState(state.q);
   if (state.q !== lastSyncedQ && state.q !== debouncedSearch.trim()) {
     setLastSyncedQ(state.q);
     setSearchInput(state.q);
   }
 
-  // Push the debounced term into the URL.
   useEffect(() => {
     const trimmed = debouncedSearch.trim();
     if (trimmed === state.q) return;

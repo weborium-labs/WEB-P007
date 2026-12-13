@@ -1,42 +1,43 @@
 model Batch {
-  id            String         @id @default(uuid())
-  name          String
-  startDate     DateTime
-  endDate       DateTime
-  isArchived    Boolean        @default(false) // BAT-04: Batch archiving flag
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id         String   @id @default(uuid())
+  name       String
+  startDate  DateTime
+  endDate    DateTime
+  isArchived Boolean  @default(false) // BAT-04: Batch archiving flag
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  batchCode  String?
 
-  hr            User[]         @relation("BatchHRs")
-  interns       User[]         @relation("BatchInterns")
-  teams         Team[]
-  tasks         Task[]
-  holidays      BatchHoliday[] // Required for accurate attendance % calculations
-  conversation  Conversation?  // 1-to-1: One primary batch chat channel
+  hr           User[]         @relation("BatchHRs")
+  interns      User[]         @relation("BatchInterns")
+  teams        Team[]
+  tasks        Task[]
+  holidays     BatchHoliday[] // Required for accurate attendance % calculations
+  conversation Conversation? // 1-to-1: One primary batch chat channel
 
   @@index([startDate, endDate])
   @@index([isArchived])
 }
 
 model BatchHoliday {
-  id        String   @id @default(uuid())
-  batchId   String
-  title     String
-  date      DateTime @db.Date
+  id      String   @id @default(uuid())
+  batchId String
+  title   String
+  date    DateTime @db.Date
 
-  batch     Batch    @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  batch Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
 
   @@unique([batchId, date])
   @@index([batchId])
 }
 
 model Team {
-  id            String        @id @default(uuid())
-  name          String
-  batchId       String
-  gpmId         String?       // Direct assigned Group Manager lead
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id        String   @id @default(uuid())
+  name      String
+  batchId   String
+  gpmId     String? // Direct assigned Group Manager lead
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   batch         Batch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
   gpm           User?         @relation("GpmDirect", fields: [gpmId], references: [id], onDelete: SetNull)
