@@ -11,11 +11,7 @@ import TasksSection from '../../../component/intern-dashboard/TaskSection';
 import TopBar from '../../../component/intern-dashboard/Topbar';
 import { CHATS, INTERN_NAME, INTERNSHIP_OPTIONS, OVERVIEW_STATS, TASKS } from '../../../data/intern-dashboard.data';
 
-/**
- * Layout is driven by container queries (not viewport breakpoints), so toggling
- * the sidebar — which changes the body's left padding — reflows the page correctly.
- * Requires Tailwind CSS v4 (`@container`, `@min-[…]`).
- */
+
 const InternDashBoard = () => {
   useDocumentTitle('Intern Dashboard');
   const navigate = useNavigate();
@@ -24,14 +20,11 @@ const InternDashBoard = () => {
   const showOnboarding = !isOnboardingComplete(verificationStatus);
 
   const handleLogout = async () => {
-    // Prevent duplicate submissions while the request is in flight.
     if (logoutMutation.isPending) return;
 
     try {
       await logoutMutation.mutateAsync();
     } catch {
-      // Local session + query cache are already cleared in `onSettled`, so a
-      // failed network call still ends in a clean logged-out state.
     }
 
     navigate('/auth/login', { replace: true });

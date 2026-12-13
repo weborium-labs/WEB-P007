@@ -9,17 +9,6 @@ import { ApiResponse } from '../utils/ApiResponse.js';
 
 const router: Router = Router();
 
-router.get('/api/v1', (_req, res) => {
-  return res
-    .status(200)
-    .json(
-      new ApiResponse(
-        200,
-        { version: '1.0.0', docs: '/api/v1/docs', status: 'active' },
-        'Welcome to WEB-P007 IMS API v1',
-      ),
-    );
-});
 router.use('/health', healthRoutes);
 router.use('/auth', authRoutes);
 router.use('/batch', batchRoutes);

@@ -13,6 +13,7 @@ import type {
   ListBatchesQuery,
   UpdateBatchInput,
 } from '../validators/batch.validator.js';
+import { prisma } from '../lib/prisma.js';
 
 const actorOf = (req: Request): batchService.Actor => ({
   ...getAuth(req),
@@ -75,6 +76,36 @@ export const setBatchHr: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   return res.status(200).json(new ApiResponse(200, data, 'Batch HR owners updated successfully.'));
+});
+
+export const getBatchCode: RequestHandler = asyncHandler(async (req, res) => {
+  const batchId = batchIdOf(req);
+
+  const batch = await prisma.batch.findUnique({
+    where: {
+      id: batchId
+    }
+  })
+
+  if (!batch) {
+    throw new ApiError(404, "Batch not found")
+  }
+
+  if (batch.batchCode) {
+    return res.status(200).json(new ApiResponse(200, batch.batchCode, 'batch code retrieved'))
+  }
+
+  const newBatchCode = `BAT-${batch.id.slice(0, 4).toUpperCase()}`;
+
+  const updatedBatch = await prisma.batch.update({
+    where: {
+      id: batchId,
+    }, data: {
+      batchCode: newBatchCode
+    }
+  })
+
+  return res.status(200).json(new ApiResponse(200, updatedBatch.batchCode, 'batch code generated'))
 });
 
 export const archiveBatch: RequestHandler = asyncHandler(async (req, res) => {

@@ -1,5 +1,4 @@
 import { useNavigate } from 'react-router-dom';
-
 import Avatar from '../../../component/intern-dashboard/Avatar';
 import OverviewStats from '../../../component/intern-dashboard/OverviewStats';
 import ViewAllLink from '../../../component/intern-dashboard/ViewAllLink';
@@ -15,7 +14,7 @@ import { formatDate, formatNumber, initialsOf } from '../../../lib/format';
 import type { AdminDashboardStats, UserRole } from '../../../lib/admin.schemas';
 import type { ApiClientError } from '../../../api/apiClient';
 
-/** Bar fills reuse the badge tone palette so role colour is consistent. */
+
 const BAR_TONES: Record<(typeof ROLE_TONES)[UserRole], string> = {
   brand: 'bg-brand',
   ok: 'bg-ok',
@@ -38,7 +37,7 @@ const buildOverview = (stats: AdminDashboardStats) => [
   },
   {
     id: 'pending',
-    label: 'Pending verification',
+    label: 'Pending verifications',
     value: formatNumber(stats.totals.pendingVerification),
     suffix: '',
   },
@@ -142,14 +141,6 @@ function RecentUsers({ stats }: { stats: AdminDashboardStats }) {
   );
 }
 
-/**
- * Admin dashboard: platform-wide user overview with a direct path into the
- * directory.
- *
- * All numbers come from `GET /admin/stats` (React Query); the role split and
- * the recent-signup list are rendered straight from that single payload, so
- * the cards can never disagree with each other.
- */
 export default function AdminDashboard() {
   useDocumentTitle('Admin Dashboard');
   const navigate = useNavigate();
