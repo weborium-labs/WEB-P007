@@ -129,7 +129,7 @@ export const restoreBatch: RequestHandler = asyncHandler(async (req, res) => {
 });
 
 
-export const joinInternToBatch = asyncHandler(async (req, res) => {
+export const joinInternToBatch: RequestHandler = asyncHandler(async (req, res) => {
 
   const userId = req.auth?.userId;
 
