@@ -1,4 +1,4 @@
-import express, { type Express } from 'express';
+import express, { Request, Response, type Express } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -41,7 +41,7 @@ app.use(
           return callback(null, true);
         }
       } catch {
-        // Invalid URL structure
+        console.log('Invalid url structure', new URL(origin));
       }
 
       return callback(new Error('Origin not allowed by CORS'));
@@ -57,7 +57,7 @@ app.use(cookieParser());
 app.use(passport.initialize());
 app.set('trust proxy', 1);
 
-app.get('/', (_req, res) => {
+app.get('/', (_req: Request, res: Response) => {
   return res.status(200).json(new ApiResponse(200, [], 'IMS by Weborium Labs running at port 5000'));
 });
 

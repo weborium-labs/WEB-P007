@@ -24,7 +24,7 @@ import {
 
 const router: ExpressRouter = Router();
 
-// router.use(authenticate);
+router.use(authenticate);
 
 router.get('/', validate({ query: listBatchesQuerySchema }), listBatches);
 router.get('/:batchId', validate({ params: batchIdParamSchema }), getBatch);
@@ -43,11 +43,9 @@ router.put(
   authorize(Role.ADMIN),
   validate({ params: batchIdParamSchema, body: assignBatchHrSchema }),
   setBatchHr,
-);
+); 
 
-router.get('/get-code/:batchId', validate({ params: batchIdParamSchema }), getBatchCode);
-
-router.delete('/:batchId', authorize(Role.ADMIN), validate({ params: batchIdParamSchema }), archiveBatch);
+router.delete('/:batchId', authorize(Role.ADMIN, Role.HR), validate({ params: batchIdParamSchema }), archiveBatch);
 router.post('/:batchId/restore', authorize(Role.ADMIN), validate({ params: batchIdParamSchema }), restoreBatch);
 
 export default router;

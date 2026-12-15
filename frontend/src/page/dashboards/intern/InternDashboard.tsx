@@ -47,12 +47,6 @@ const InternDashBoard = () => {
         />
       </header>
 
-      {showOnboarding && (
-        <div className="mt-7">
-          <OnboardingCard />
-        </div>
-      )}
-
       <div className="mt-7 grid flex-1 grid-cols-1 gap-11 @min-[1200px]:grid-cols-[minmax(0,798px)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-[51px]">
           <OverviewStats stats={OVERVIEW_STATS} />

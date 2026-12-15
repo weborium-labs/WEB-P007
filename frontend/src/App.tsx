@@ -21,12 +21,8 @@ import UsersPage from './page/admin/UsersPage';
 import UserDetailPage from './page/admin/UserDetailPage';
 import { dashboardPathForRole } from './lib/routes';
 import { useAuthStore } from './store/auth.store';
+import OnboardingCard from './component/onboarding/OnboardingCard';
 
-/**
- * Shared app shell: sidebar + page area in one flex row, so everything
- * rendered inside the page area moves together when the sidebar toggles.
- * The sidebar renders null on hidden routes, giving the page full width.
- */
 function AppLayout() {
   return (
     <div className="flex min-h-screen">
@@ -38,10 +34,6 @@ function AppLayout() {
   );
 }
 
-/**
- * Signup route wrapper.
- * Navigation stays in the application layer; SignupPage remains reusable.
- */
 function SignupRoute() {
   const navigate = useNavigate();
 
@@ -50,18 +42,10 @@ function SignupRoute() {
   );
 }
 
-/** Login route wrapper. */
 function LoginRoute() {
   return <LoginPage />;
 }
 
-/**
- * Role-aware `/dashboard` entry point.
- *
- * The sidebar and older links point at `/dashboard`; this resolves the
- * signed-in user's role to that role's dashboard so every entry path
- * (login, OAuth, sidebar, bookmarks) lands in the same place.
- */
 function DashboardRedirect() {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const isBootstrapping = useAuthStore((s) => s.isBootstrapping);
@@ -82,11 +66,6 @@ function DashboardRedirect() {
   return <Navigate to={dashboardPathForRole(role ?? 'INTERN')} replace />;
 }
 
-/**
- * Terms page route placeholder.
- * Replace the placeholder paragraph with your approved legal content or
- * render your dedicated TermsAndServicesPage component when it is available.
- */
 function TermsAndServicesRoute() {
   return (
     <main className="min-h-screen bg-canvas px-5 py-12 text-ink sm:px-8">
@@ -121,26 +100,20 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route element={<AppLayout />}>
-            {/* Default entry point */}
             <Route path="/" element={<LandingPage />} />
 
-            {/* Authentication pages */}
             <Route path="/auth/signup" element={<SignupRoute />} />
             <Route path="/auth/login" element={<LoginRoute />} />
             <Route path="/verify-token" element={<CaptureToken />} />
             <Route path="/auth/failure" element={<AuthFailurePage />} />
-            {/* Google sign-up pause: a brand-new identity picks its role here
-                before any account exists. */}
             <Route path="/auth/google/role" element={<GoogleSignupRolePage />} />
+            <Route path="/intern/onboarding" element={<OnboardingCard />} />
 
-            {/* Role dashboards — every authenticated entry point resolves
-                through `dashboardPathForRole` (login, OAuth, /dashboard). */}
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<DashboardRedirect />} />
               <Route path="/intern/dashboard" element={<InternDashboard />} />
               <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />
               <Route path="/hr/dashboard" element={<HrDashboard />} />
-              {/* Admin surface — gated by role on top of authentication. */}
               <Route element={<RequireRole roles={['ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<UsersPage />} />
@@ -149,15 +122,10 @@ export default function App() {
               <Route path="/profile" element={<ProfilePage />} />
             </Route>
 
-            {/* Public legal page */}
             <Route path="/terms-and-services" element={<TermsAndServicesRoute />} />
-
-            {/* Back-compat aliases for older links */}
             <Route path="/login" element={<Navigate to="/auth/login" replace />} />
             <Route path="/signup" element={<Navigate to="/auth/signup" replace />} />
             <Route path="/terms" element={<Navigate to="/terms-and-services" replace />} />
-
-            {/* Unknown routes land on the landing page, never a blank screen */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

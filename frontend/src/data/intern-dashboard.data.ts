@@ -81,7 +81,7 @@ export const CHATS: readonly Chat[] = [
 /* ----------------------------- Onboarding ----------------------------- */
 
 /** Pre-filled in the batch input while `USE_MOCK` is on (see hooks/useOnboarding.ts). */
-export const DEMO_BATCH_CODE = 'IISPPR-JAN-MAR-XMGH';
+export const DEMO_BATCH_CODE = 'IISPPR-73C5CDD7';
 
 /** Placeholder batch returned by the mocked lookup — replace with API response. */
 export const MOCK_BATCH: BatchPreview = {

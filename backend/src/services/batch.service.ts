@@ -6,17 +6,18 @@ import type { CreateBatchInput, ListBatchesQuery, UpdateBatchInput } from '../va
 import { ApiError } from '../utils/ApiError.js';
 import { checkBatchDateRange, istEndOfDay, istStartOfDay, toIstDay } from '../utils/date.js';
 import { recordAudit } from './audit.service.js';
+import { randomBytes } from 'node:crypto';
 
 export type Actor = AuthContext & { ipAddress?: string };
 
-/* ------------------------------------------------------------------ */
-/* Projections                                                         */
-/* ------------------------------------------------------------------ */
+function generateBatchCode(): string {
+  return `IISPPR-${randomBytes(4).toString('hex').toUpperCase()}`;
+}
 
-/** Admin / HR see the full record. */
 const staffSelect = {
   id: true,
   name: true,
+  batchCode: true,
   startDate: true,
   endDate: true,
   isArchived: true,
@@ -29,7 +30,7 @@ const staffSelect = {
   _count: { select: { interns: true, teams: true } },
 } satisfies Prisma.BatchSelect;
 
-/** Interns / GPMs never receive HR contact details or head-counts. */
+
 const publicSelect = {
   id: true,
   name: true,
@@ -53,7 +54,6 @@ const baseView = (row: PublicRow, now: Date) => ({
   name: row.name,
   startDate: row.startDate,
   endDate: row.endDate,
-  /** Calendar days in IST, same format the API accepts. */
   startDay: toIstDay(row.startDate),
   endDay: toIstDay(row.endDate),
   status: deriveStatus(row, now),
@@ -65,6 +65,7 @@ const toStaffView = (row: StaffRow, now: Date) => ({
   ...baseView(row, now),
   isArchived: row.isArchived,
   createdAt: row.createdAt,
+  batchCode: row.batchCode,
   updatedAt: row.updatedAt,
   hr: row.hr,
   counts: { interns: row._count.interns, teams: row._count.teams },
@@ -77,22 +78,9 @@ const isStaff = (role: Role): boolean => role === Role.ADMIN || role === Role.HR
 
 const notFound = () => new ApiError(404, 'Batch not found.');
 
-/* ------------------------------------------------------------------ */
-/* Scope (row-level access, SRS section 4)                             */
-/* ------------------------------------------------------------------ */
-
-/** Batches the actor may MANAGE (edit, assign HR, archive). Admin / HR only. */
 const manageScope = (actor: Actor): Prisma.BatchWhereInput =>
   actor.role === Role.ADMIN ? {} : { hr: { some: { id: actor.userId } } };
 
-/**
- * Batches the actor may VIEW.
- *  - Admin : everything
- *  - HR    : batches they own
- *  - GPM   : batches containing a team they lead
- *  - Intern: their own batch + batches still open for enrolment (REG-02)
- * Non-admins never see archived batches.
- */
 const viewScope = (actor: Actor, now: Date): Prisma.BatchWhereInput => {
   switch (actor.role) {
     case Role.ADMIN:
@@ -118,7 +106,6 @@ const viewScope = (actor: Actor, now: Date): Prisma.BatchWhereInput => {
       };
 
     default:
-      // Unknown role: deny everything.
       return { id: { in: [] } };
   }
 };
@@ -134,11 +121,6 @@ const statusWhere = (status: NonNullable<ListBatchesQuery['status']>, now: Date)
   }
 };
 
-/* ------------------------------------------------------------------ */
-/* Helpers                                                             */
-/* ------------------------------------------------------------------ */
-
-/** Every id must be an existing, active user with role HR. */
 const assertAssignableHr = async (tx: Prisma.TransactionClient, hrIds: string[]): Promise<void> => {
   if (hrIds.length === 0) return;
 
@@ -168,11 +150,6 @@ const assertAssignableHr = async (tx: Prisma.TransactionClient, hrIds: string[])
   }
 };
 
-/**
- * Names are unique (case-insensitive) among non-archived batches.
- * Application-level check; the optional partial unique index in
- * docs/batch-module.md makes it race-proof.
- */
 const assertNameAvailable = async (tx: Prisma.TransactionClient, name: string, excludeId?: string): Promise<void> => {
   const clash = await tx.batch.findFirst({
     where: {
@@ -188,16 +165,10 @@ const assertNameAvailable = async (tx: Prisma.TransactionClient, name: string, e
   }
 };
 
-/* ------------------------------------------------------------------ */
-/* Queries                                                             */
-/* ------------------------------------------------------------------ */
-
 export async function listBatches(actor: Actor, query: ListBatchesQuery) {
   const now = new Date();
   const and: Prisma.BatchWhereInput[] = [viewScope(actor, now)];
 
-  // Only Admin can see archived batches (BAT-04); `viewScope` already
-  // excludes them for everyone else.
   if (actor.role === Role.ADMIN) {
     if (query.archived === 'exclude') and.push({ isArchived: false });
     if (query.archived === 'only') and.push({ isArchived: true });
@@ -214,7 +185,7 @@ export async function listBatches(actor: Actor, query: ListBatchesQuery) {
   const where: Prisma.BatchWhereInput = { AND: and };
   const orderBy: Prisma.BatchOrderByWithRelationInput[] = [
     { [query.sortBy]: query.order },
-    { id: 'asc' }, // stable pagination when the sort key ties
+    { id: 'asc' },
   ];
   const paging = {
     skip: (query.page - 1) * query.limit,
@@ -225,21 +196,21 @@ export async function listBatches(actor: Actor, query: ListBatchesQuery) {
 
   const items = isStaff(actor.role)
     ? (
-        await prisma.batch.findMany({
-          where,
-          orderBy,
-          ...paging,
-          select: staffSelect,
-        })
-      ).map((row) => toStaffView(row, now))
+      await prisma.batch.findMany({
+        where,
+        orderBy,
+        ...paging,
+        select: staffSelect,
+      })
+    ).map((row) => toStaffView(row, now))
     : (
-        await prisma.batch.findMany({
-          where,
-          orderBy,
-          ...paging,
-          select: publicSelect,
-        })
-      ).map((row) => toPublicView(row, now));
+      await prisma.batch.findMany({
+        where,
+        orderBy,
+        ...paging,
+        select: publicSelect,
+      })
+    ).map((row) => toPublicView(row, now));
 
   return {
     items,
@@ -269,15 +240,6 @@ export async function getBatch(actor: Actor, batchId: string) {
   return toPublicView(row, now);
 }
 
-/* ------------------------------------------------------------------ */
-/* Commands                                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * BAT-01 / BAT-02 / CHAT-03.
- * HR: becomes the owner. Admin: may pass `hrIds`, or leave the batch unowned.
- * The batch chat conversation is created in the same transaction.
- */
 export async function createBatch(actor: Actor, input: CreateBatchInput) {
   let hrIds: string[];
 
@@ -294,8 +256,6 @@ export async function createBatch(actor: Actor, input: CreateBatchInput) {
   const endDate = istEndOfDay(input.endDate);
 
   return prisma.$transaction(async (tx) => {
-    // An HR caller is the owner and was already verified as an active HR
-    // by `authenticate`; only Admin-supplied ids need checking.
     if (actor.role !== Role.HR) {
       await assertAssignableHr(tx, hrIds);
     }
@@ -306,6 +266,7 @@ export async function createBatch(actor: Actor, input: CreateBatchInput) {
         name: input.name,
         startDate,
         endDate,
+        batchCode: generateBatchCode(),
         hr: { connect: hrIds.map((id) => ({ id })) },
         conversation: { create: {} }, // CHAT-03
       },
@@ -330,11 +291,6 @@ export async function createBatch(actor: Actor, input: CreateBatchInput) {
   });
 }
 
-/**
- * BAT-03 / BAT-04. Admin: any batch. HR: only batches they own.
- *  - archived batches are read-only until restored
- *  - the start date is frozen once the batch has started (AUTH-05 depends on it)
- */
 export async function updateBatch(actor: Actor, batchId: string, input: UpdateBatchInput) {
   return prisma.$transaction(async (tx) => {
     const now = new Date();
@@ -362,8 +318,6 @@ export async function updateBatch(actor: Actor, batchId: string, input: UpdateBa
     };
 
     const changed = (Object.keys(next) as Array<keyof typeof next>).filter((key) => next[key] !== current[key]);
-
-    // Nothing to write: skip the update and the audit noise.
     if (changed.length === 0) return toStaffView(existing, now);
 
     const range = checkBatchDateRange(next.startDate, next.endDate);
@@ -415,7 +369,6 @@ export async function updateBatch(actor: Actor, batchId: string, input: UpdateBa
   });
 }
 
-/** Admin only. Replaces the full set of HR owners (BAT-02, matrix: "Assign HR"). */
 export async function setBatchHr(actor: Actor, batchId: string, hrIds: string[]) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.batch.findFirst({
@@ -451,10 +404,6 @@ export async function setBatchHr(actor: Actor, batchId: string, hrIds: string[])
   });
 }
 
-/**
- * BAT-04: Admin only. Soft delete (`isArchived`), never a hard delete, so chat,
- * attendance and logs stay intact (SRS 5.4).
- */
 export async function archiveBatch(actor: Actor, batchId: string) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.batch.findUnique({
@@ -488,7 +437,6 @@ export async function archiveBatch(actor: Actor, batchId: string) {
   });
 }
 
-/** Admin only. Reverses `archiveBatch`. */
 export async function restoreBatch(actor: Actor, batchId: string) {
   return prisma.$transaction(async (tx) => {
     const existing = await tx.batch.findUnique({
@@ -502,7 +450,6 @@ export async function restoreBatch(actor: Actor, batchId: string) {
       throw new ApiError(409, 'Batch is not archived.');
     }
 
-    // Another active batch may have taken the name in the meantime.
     await assertNameAvailable(tx, existing.name, batchId);
 
     const updated = await tx.batch.update({

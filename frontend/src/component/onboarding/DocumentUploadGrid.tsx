@@ -9,7 +9,7 @@ interface DocumentUploadGridProps {
 
 export default function DocumentUploadGrid({ documents, disabled, onUploaded }: DocumentUploadGridProps) {
   return (
-    <div className="grid grid-cols-1 gap-6 @min-[640px]:grid-cols-2 @min-[1000px]:grid-cols-4">
+    <div className="flex grid-cols-1 gap-6 @min-[640px]:grid-cols-2 @min-[1000px]:grid-cols-4">
       {documents.map((doc) => (
         <DocumentUploadCard key={doc.type} document={doc} disabled={disabled} onUploaded={onUploaded} />
       ))}

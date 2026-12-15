@@ -168,6 +168,7 @@ export const createGoogleUser = async (profile: GoogleSignupProfile, requestedRo
         photoUrl,
         authType: AuthType.GOOGLE,
         role,
+        isEmailVerified: true,
         activeStatus: true,
         lastLoginAt: new Date(),
         lastActivityAt: new Date(),
