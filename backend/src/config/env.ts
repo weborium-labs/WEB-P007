@@ -1,40 +1,63 @@
 import 'dotenv/config';
 import { z } from 'zod';
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
 
-  PORT: z.coerce.number().int().positive().default(5000),
+    PORT: z.coerce.number().int().positive().default(5000),
 
-  DATABASE_URL: z.string().min(1),
+    DATABASE_URL: z.string().min(1),
 
-  CORS_ORIGIN: z.string().default('http://localhost:5173,http://localhost:5174'),
+    CORS_ORIGIN: z.string().default('http://localhost:5173,http://localhost:5174'),
 
-  // Google OAuth - Passport
-  GOOGLE_CLIENT_ID: z.string().min(1),
-  GOOGLE_CLIENT_SECRET: z.string().min(1),
-  GOOGLE_CALLBACK_URL: z.string().url(),
+    // Google OAuth - Passport
+    GOOGLE_CLIENT_ID: z.string().min(1),
+    GOOGLE_CLIENT_SECRET: z.string().min(1),
+    GOOGLE_CALLBACK_URL: z.string().url(),
 
-  // Gmail API - Email Service
-  GOOGLE_REFRESH_TOKEN: z.string().trim().min(1),
-  GOOGLE_EMAIL: z.string().trim().email(),
+    // Gmail API - Existing email provider
+    GOOGLE_REFRESH_TOKEN: z.string().trim().min(1),
+    GOOGLE_EMAIL: z.string().trim().email(),
 
-  // Frontend
-  FRONTEND_URL: z.string().url(),
-  ADMIN_URL: z.string().url(),
+    // AWS SES - Secondary email provider
+    AWS_REGION: z.string().trim().min(1).default('ap-south-1'),
+    AWS_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+    AWS_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+    SES_FROM_EMAIL: z.string().trim().email().optional(),
 
-  // JWT
-  ACCESS_TOKEN_SECRET: z.string().min(32),
-  REFRESH_TOKEN_SECRET: z.string().min(32),
+    // Frontend
+    FRONTEND_URL: z.string().url(),
+    ADMIN_URL: z.string().url(),
 
-  ACCESS_TOKEN_EXPIRES_IN: z.string().default('15m'),
-  REFRESH_TOKEN_EXPIRES_IN: z.string().default('7d'),
-});
+    // JWT
+    ACCESS_TOKEN_SECRET: z.string().min(32),
+    REFRESH_TOKEN_SECRET: z.string().min(32),
+
+    ACCESS_TOKEN_EXPIRES_IN: z.string().default('15m'),
+    REFRESH_TOKEN_EXPIRES_IN: z.string().default('7d'),
+  })
+  .superRefine((values, ctx) => {
+    const hasAccessKey = Boolean(values.AWS_ACCESS_KEY_ID);
+    const hasSecretKey = Boolean(values.AWS_SECRET_ACCESS_KEY);
+
+    if (hasAccessKey !== hasSecretKey) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AWS_SECRET_ACCESS_KEY'],
+        message:
+          'AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY must be configured together.',
+      });
+    }
+  });
 
 const parsedEnv = envSchema.safeParse(process.env);
 
 if (!parsedEnv.success) {
-  console.error('Invalid environment configuration:', parsedEnv.error.flatten().fieldErrors);
+  console.error(
+    'Invalid environment configuration:',
+    parsedEnv.error.flatten().fieldErrors,
+  );
 
   process.exit(1);
 }

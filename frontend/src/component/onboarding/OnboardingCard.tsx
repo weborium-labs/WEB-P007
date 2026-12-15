@@ -13,7 +13,6 @@ import StepRow from './StepRow';
 
 const LOOKUP_DEBOUNCE_MS = 500;
 
-/** "Complete your onboarding": account created → join batch → upload documents. */
 export default function OnboardingCard() {
   const [rawCode, setRawCode] = useState(DEMO_BATCH_CODE);
   const [joinedBatchLabel, setJoinedBatchLabel] = useState<string | null>(null);
@@ -28,7 +27,6 @@ export default function OnboardingCard() {
   const docsComplete = uploaded.size === ONBOARDING_DOCUMENTS.length;
   const stepsLeft = 2 - Number(joined) - Number(docsComplete);
 
-  // Typing → debounce window counts as "loading" so the card never shows stale results.
   let status: BatchLookupStatus = 'idle';
   if (isValidBatchCode(code)) {
     if (code !== debouncedCode || lookup.isFetching) status = 'loading';
@@ -50,7 +48,7 @@ export default function OnboardingCard() {
   return (
     <section
       aria-labelledby="onboarding-heading"
-      className="flex flex-col gap-8 rounded-3xl border border-grey-50 bg-surface p-[30px] shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)]"
+      className="m-10 flex flex-col gap-8 rounded-3xl border border-grey-50 bg-surface p-[30px] shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)]"
     >
       <SectionHeading
         id="onboarding-heading"
@@ -64,7 +62,6 @@ export default function OnboardingCard() {
 
       <ol className="flex flex-col">
         <StepRow state="done" title="Account created" />
-
         {joined ? (
           <StepRow state="done" title={`Joined ${joinedBatchLabel}`} />
         ) : (

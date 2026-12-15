@@ -30,6 +30,7 @@
   },
   "prettier": "@bokub/prettier-config",
   "dependencies": {
+    "@aws-sdk/client-ses": "^3.1189.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",

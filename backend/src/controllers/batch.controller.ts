@@ -95,7 +95,7 @@ export const getBatchCode: RequestHandler = asyncHandler(async (req, res) => {
     return res.status(200).json(new ApiResponse(200, batch.batchCode, 'batch code retrieved'))
   }
 
-  const newBatchCode = `BAT-${batch.id.slice(0, 4).toUpperCase()}`;
+  const newBatchCode = `IISPPR-${batch.id.slice(0, 6).toUpperCase()}`;
 
   const updatedBatch = await prisma.batch.update({
     where: {
@@ -126,4 +126,76 @@ export const restoreBatch: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   return res.status(200).json(new ApiResponse(200, data, 'Batch restored successfully.'));
+});
+
+
+export const joinInternToBatch = asyncHandler(async (req, res) => {
+
+  const userId = req.auth?.userId;
+
+  // 1. Check whether user exists
+  const userExists = await prisma.user.findUnique({ where: { id: userId } });
+  if (!userExists) {
+    return res.status(404).json(new ApiError(404, 'user not found', []));
+  }
+
+  // 2. Check whether batchCode is valid
+  const batchCode = req.params.batchCode;
+
+  if (!batchCode) {
+    return res.status(400).json(new ApiError(400, 'batch code is required.', []));
+  }
+
+  const batchExists = await prisma.batch.findUnique({
+    where: { batchCode: String(batchCode) }
+  });
+
+  if (!batchExists) {
+    return res.status(404).json(new ApiError(404, 'Batch does not exist or ended tenure.'));
+  }
+
+  // 3. Check batchCode expiry => keeping optional as of now.
+
+  // 4. Check if batch is archived
+  if (batchExists.isArchived) {
+    return res.status(400).json(new ApiError(400, 'Batch is not active anymore.'));
+  }
+
+  // 5. Update user to join batch
+  const result = await prisma.user.updateMany({
+    where: { id: userId, batchId: null },
+    data: { batchId: batchExists.id },
+  });
+
+  // 6. Check whether the update was successful
+  if (result.count === 0) {
+    const currentUser = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, batchId: true }
+    });
+
+    if (!currentUser) {
+      return res.status(404).json(new ApiError(404, 'User not found.'));
+    }
+
+    return res.status(409).json(
+      new ApiError(409, 'User already belongs to a batch.')
+    );
+  }
+
+  // 7. Retrieve updated user details
+  const updatedUser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      username: true,
+      batchId: true
+    }
+  });
+
+  // 8. Return success response
+  return res.status(200).json(
+    new ApiResponse(200, updatedUser, 'User joined batch successfully.')
+  );
 });

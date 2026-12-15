@@ -3,9 +3,7 @@ import type { RequestHandler } from 'express';
 import type { Role } from '../generated/prisma/client.js';
 import { ApiError } from '../utils/ApiError.js';
 
-/**
- *   router.post("/", authorize(Role.ADMIN, Role.HR), handler);
- */
+
 export const authorize = (...allowedRoles: Role[]): RequestHandler => {
   if (allowedRoles.length === 0) {
     throw new Error('authorize() requires at least one role.');
