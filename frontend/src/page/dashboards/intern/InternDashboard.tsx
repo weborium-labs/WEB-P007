@@ -1,9 +1,9 @@
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { useLogoutMutation } from '../../../hooks/useAuthMutations';
-import { isOnboardingComplete } from '../../../lib/onboarding';
-import { useAuthStore } from '../../../store/auth.store';
-import OnboardingCard from '../../../component/onboarding/OnboardingCard';
+// import { isOnboardingComplete } from '../../../lib/onboarding';
+// import { useAuthStore } from '../../../store/auth.store';
+// import OnboardingCard from '../../../component/onboarding/OnboardingCard';
 import ChatsPanel from '../../../component/intern-dashboard/ChatsPanel';
 import OverviewStats from '../../../component/intern-dashboard/OverviewStats';
 import Salutation from '../../../component/intern-dashboard/Salutation';
@@ -16,8 +16,8 @@ const InternDashBoard = () => {
   useDocumentTitle('Intern Dashboard');
   const navigate = useNavigate();
   const logoutMutation = useLogoutMutation();
-  const verificationStatus = useAuthStore((s) => s.user?.verificationStatus);
-  const showOnboarding = !isOnboardingComplete(verificationStatus);
+  // const verificationStatus = useAuthStore((s) => s.user?.verificationStatus);
+  // const showOnboarding = !isOnboardingComplete(verificationStatus);
 
   const handleLogout = async () => {
     if (logoutMutation.isPending) return;
