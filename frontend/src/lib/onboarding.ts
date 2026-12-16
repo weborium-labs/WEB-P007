@@ -3,11 +3,11 @@ export const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'application/pdf'
 export const ACCEPT_ATTRIBUTE = '.jpg,.jpeg,.png,.pdf';
 
 /** Batch codes are uppercase segments joined by dashes, e.g. IISPPR-JAN-MAR-XMGH. */
-const BATCH_CODE_PATTERN = /^[A-Z0-9]+(?:-[A-Z0-9]+){2,5}$/;
+const BATCH_CODE_PATTERN = /^[A-Z][A-Z0-9]*-[0-9A-F]{8}$/;
 
-export const normalizeBatchCode = (raw: string): string => raw.trim().toUpperCase();
+export const normalizeBatchCode = (value: string): string => value.trim().toUpperCase();
 
-export const isValidBatchCode = (code: string): boolean => code.length <= 40 && BATCH_CODE_PATTERN.test(code);
+export const isValidBatchCode = (value: string): boolean => BATCH_CODE_PATTERN.test(value);
 
 /** Returns an error message, or `null` when the file is acceptable. */
 export const validateDocumentFile = (file: File): string | null => {

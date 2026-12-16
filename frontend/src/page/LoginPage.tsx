@@ -8,13 +8,14 @@ import { dashboardPathForRole } from '../lib/routes';
 import { AuthPageBackdrop, AuthVisualPanel } from './SignupPage';
 import type { ApiClientError } from '../api/apiClient';
 import {
-  useForgotPasswordMutation,
-  useLoginMutation,
-  useResendOtpMutation,
-  useResetPasswordMutation,
-  useVerifyOtpMutation,
-  useVerifyResetOtpMutation,
-} from '../hooks/useAuthMutations';
+  forgotPassword,
+  login,
+  resendOtp,
+  resetPassword,
+  verifyOtp,
+  verifyResetOtp,
+} from '../services/auth.service';
+import { useAuthStore } from '../store/auth.store';
 
 type ResetStep = 'email' | 'otp' | 'new-password' | null;
 
@@ -49,12 +50,15 @@ export default function Login() {
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const verifyRefs = useRef<Array<HTMLInputElement | null>>([]);
 
-  const loginMutation = useLoginMutation();
-  const forgotMutation = useForgotPasswordMutation();
-  const verifyResetOtpMutation = useVerifyResetOtpMutation();
-  const resetPasswordMutation = useResetPasswordMutation();
-  const verifyOtpMutation = useVerifyOtpMutation();
-  const resendVerifyMutation = useResendOtpMutation();
+  const setAuth = useAuthStore((s) => s.setAuth);
+
+  // One busy flag per request so buttons and inputs can reflect progress.
+  const [isLoginBusy, setIsLoginBusy] = useState(false);
+  const [isSendingResetOtp, setIsSendingResetOtp] = useState(false);
+  const [isVerifyingResetOtp, setIsVerifyingResetOtp] = useState(false);
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isResendingOtp, setIsResendingOtp] = useState(false);
 
   useEffect(() => {
     if (resetStep === 'otp') {
@@ -79,11 +83,16 @@ export default function Login() {
       return;
     }
 
+    if (isLoginBusy) return;
+    setIsLoginBusy(true);
+
     try {
-      const { user } = await loginMutation.mutateAsync({
+      const { user, accessToken } = await login({
         identifier: identifier.trim(),
         password,
       });
+      setAuth(user, accessToken);
+
       // Role-based landing: each role goes to its own dashboard.
       navigate(dashboardPathForRole(user.role), { replace: true });
     } catch (err: unknown) {
@@ -110,6 +119,8 @@ export default function Login() {
       }
 
       setFormError(apiError.message || 'Invalid credentials.');
+    } finally {
+      setIsLoginBusy(false);
     }
   };
 
@@ -131,25 +142,51 @@ export default function Login() {
   const handleSendResetOtp = async (e: FormEvent) => {
     e.preventDefault();
     setModalError('');
+
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resetEmail.trim())) {
       setModalError('Enter a valid email address.');
       return;
     }
 
+    if (isSendingResetOtp) return;
+    setIsSendingResetOtp(true);
+
     try {
-      await forgotMutation.mutateAsync(resetEmail.trim());
+      await forgotPassword(resetEmail.trim());
       setResetDigits(['', '', '', '']);
       setResetStep('otp');
     } catch (err: unknown) {
       setModalError((err as { message?: string })?.message || 'Failed to send OTP.');
+    } finally {
+      setIsSendingResetOtp(false);
+    }
+  };
+
+  // Resend from the OTP step of the reset flow.
+  const handleResendResetOtp = async () => {
+    setModalError('');
+
+    if (isSendingResetOtp) return;
+    setIsSendingResetOtp(true);
+
+    try {
+      await forgotPassword(resetEmail.trim());
+    } catch (err: unknown) {
+      setModalError((err as { message?: string })?.message || 'Failed to send OTP.');
+    } finally {
+      setIsSendingResetOtp(false);
     }
   };
 
   // Step 2: Verify Reset OTP
   const submitResetOtp = async (code: string) => {
     setModalError('');
+
+    if (isVerifyingResetOtp) return;
+    setIsVerifyingResetOtp(true);
+
     try {
-      await verifyResetOtpMutation.mutateAsync({
+      await verifyResetOtp({
         email: resetEmail.trim(),
         otp: code,
       });
@@ -157,6 +194,8 @@ export default function Login() {
       setResetStep('new-password');
     } catch (err: unknown) {
       setModalError((err as { message?: string })?.message || 'Invalid OTP code.');
+    } finally {
+      setIsVerifyingResetOtp(false);
     }
   };
 
@@ -207,8 +246,11 @@ export default function Login() {
       return;
     }
 
+    if (isResettingPassword) return;
+    setIsResettingPassword(true);
+
     try {
-      await resetPasswordMutation.mutateAsync({
+      await resetPassword({
         email: resetEmail.trim(),
         otp: verifiedOtp,
         newPassword,
@@ -224,26 +266,34 @@ export default function Login() {
       }, 1200);
     } catch (err: unknown) {
       setModalError((err as { message?: string })?.message || 'Failed to reset password.');
+    } finally {
+      setIsResettingPassword(false);
     }
   };
 
   /* ------------------ Verify email (login was blocked) ------------------ */
 
   // A successful verify-otp *is* a login: the endpoint marks the account
-  // verified, issues tokens and the mutation stores the session.
+  // verified, issues tokens and we store the session here.
   const submitVerifyOtp = async (code: string) => {
     setVerifyError('');
     setVerifySuccess('');
 
+    if (isVerifyingOtp) return;
+    setIsVerifyingOtp(true);
+
     try {
-      const { user } = await verifyOtpMutation.mutateAsync({
+      const { user, accessToken } = await verifyOtp({
         email: verifyEmail,
         otp: code,
       });
+      setAuth(user, accessToken);
       setIsVerifyOpen(false);
       navigate(dashboardPathForRole(user.role), { replace: true });
     } catch (err: unknown) {
       setVerifyError((err as { message?: string })?.message || 'Invalid OTP code.');
+    } finally {
+      setIsVerifyingOtp(false);
     }
   };
 
@@ -287,11 +337,16 @@ export default function Login() {
     setVerifyError('');
     setVerifySuccess('');
 
+    if (isResendingOtp) return;
+    setIsResendingOtp(true);
+
     try {
-      await resendVerifyMutation.mutateAsync(verifyEmail);
+      await resendOtp(verifyEmail);
       setVerifySuccess('A new code has been sent to your email.');
     } catch (err: unknown) {
       setVerifyError((err as { message?: string })?.message || 'Could not send a new code.');
+    } finally {
+      setIsResendingOtp(false);
     }
   };
 
@@ -352,7 +407,7 @@ export default function Login() {
                 <Button
                   type="submit"
                   fullWidth
-                  loading={loginMutation.isPending}
+                  loading={isLoginBusy}
                   loadingLabel="Signing in"
                   className="sm:flex-1 hover:cursor-pointer"
                   endIcon={
@@ -376,7 +431,7 @@ export default function Login() {
                   type="button"
                   variant="secondary"
                   fullWidth
-                  disabled={loginMutation.isPending}
+                  disabled={isLoginBusy}
                   onClick={handleGoogleLogin}
                   className="sm:flex-1 hover:cursor-pointer"
                   endIcon={<img src={GoogleIcon} alt="" className="h-6 w-6 object-contain" />}
@@ -460,7 +515,7 @@ export default function Login() {
                 {modalError ? <p className="mt-2 text-left text-xs text-bad">{modalError}</p> : null}
 
                 <div className="mt-5">
-                  <Button type="submit" fullWidth loading={forgotMutation.isPending} loadingLabel="Sending OTP">
+                  <Button type="submit" fullWidth loading={isSendingResetOtp} loadingLabel="Sending OTP">
                     Send OTP
                   </Button>
                 </div>
@@ -492,7 +547,7 @@ export default function Login() {
                       inputMode="numeric"
                       maxLength={1}
                       value={digit}
-                      disabled={verifyResetOtpMutation.isPending}
+                      disabled={isVerifyingResetOtp}
                       onChange={(e) => handleDigitChange(i, e.target.value)}
                       onKeyDown={(e) => handleDigitKeyDown(i, e)}
                       onPaste={i === 0 ? handleDigitPaste : undefined}
@@ -502,7 +557,7 @@ export default function Login() {
                 </div>
 
                 <div className="mt-4 flex min-h-5 items-center justify-center">
-                  {verifyResetOtpMutation.isPending ? (
+                  {isVerifyingResetOtp ? (
                     <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-r-transparent" />
                   ) : modalError ? (
                     <p className="text-center text-[13px] font-medium text-bad-bright">{modalError}</p>
@@ -511,7 +566,7 @@ export default function Login() {
 
                 <button
                   type="button"
-                  onClick={() => forgotMutation.mutate(resetEmail.trim())}
+                  onClick={() => void handleResendResetOtp()}
                   className="mt-2 block w-full text-center text-[13px] font-medium text-brand-text underline underline-offset-2"
                 >
                   Resend code
@@ -561,7 +616,7 @@ export default function Login() {
                   <Button
                     type="submit"
                     fullWidth
-                    loading={resetPasswordMutation.isPending}
+                    loading={isResettingPassword}
                     loadingLabel="Updating password"
                   >
                     Reset Password
@@ -617,7 +672,7 @@ export default function Login() {
                   aria-label={`Verification code digit ${i + 1}`}
                   autoComplete={i === 0 ? 'one-time-code' : 'off'}
                   value={digit}
-                  disabled={verifyOtpMutation.isPending}
+                  disabled={isVerifyingOtp}
                   onChange={(e) => handleVerifyDigitChange(i, e.target.value)}
                   onKeyDown={(e) => handleVerifyDigitKeyDown(i, e)}
                   onPaste={i === 0 ? handleVerifyDigitPaste : undefined}
@@ -627,7 +682,7 @@ export default function Login() {
             </div>
 
             <div className="mt-4 flex min-h-5 items-center justify-center">
-              {verifyOtpMutation.isPending ? (
+              {isVerifyingOtp ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-r-transparent" />
               ) : verifyError ? (
                 <p role="alert" className="text-center text-[13px] font-medium text-bad-bright">
@@ -643,10 +698,10 @@ export default function Login() {
             <button
               type="button"
               onClick={() => void handleResendVerify()}
-              disabled={resendVerifyMutation.isPending}
+              disabled={isResendingOtp}
               className="mt-2 block w-full text-center text-[13px] font-medium text-brand-text underline underline-offset-2 disabled:opacity-60"
             >
-              {resendVerifyMutation.isPending ? 'Sending…' : 'Resend code'}
+              {isResendingOtp ? 'Sending…' : 'Resend code'}
             </button>
           </section>
         </div>

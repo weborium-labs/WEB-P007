@@ -17,6 +17,6 @@ export const dashboardPathForRole = (role: AuthUser['role']): string => {
       return '/admin/dashboard';
     case 'INTERN':
     default:
-      return '/intern/dashboard';
+      return '/intern/onboarding';
   }
 };

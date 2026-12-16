@@ -14,7 +14,8 @@ import LeftGradient from '../assets/left-gradient.png';
 import GoogleIcon from '../assets/GoogleIcon.svg';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { validateUsername } from '../lib/username';
-import { useResendOtpMutation, useSignupMutation, useVerifyOtpMutation } from '../hooks/useAuthMutations';
+import { resendOtp, signup, verifyOtp as verifyOtpRequest } from '../services/auth.service';
+import { useAuthStore } from '../store/auth.store';
 
 type UserRole = 'Intern' | 'Group_manager' | 'HR';
 
@@ -540,9 +541,7 @@ export default function Signup({
   useDocumentTitle('Sign Up');
   const navigate = useNavigate();
 
-  const signupMutation = useSignupMutation();
-  const verifyOtpMutation = useVerifyOtpMutation();
-  const resendOtpMutation = useResendOtpMutation();
+  const setAuth = useAuthStore((s) => s.setAuth);
 
   const [values, setValues] = useState<SignupValues>(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -578,10 +577,11 @@ export default function Signup({
         if (onVerifyOtp) {
           await onVerifyOtp({ email: values.email.trim(), otp: code });
         } else {
-          await verifyOtpMutation.mutateAsync({
+          const { user, accessToken } = await verifyOtpRequest({
             email: values.email.trim(),
             otp: code,
           });
+          setAuth(user, accessToken);
         }
 
         setOtpStatus('verified');
@@ -608,7 +608,7 @@ export default function Signup({
         setIsOtpBusy(false);
       }
     },
-    [onVerifyOtp, onOtpVerified, verifyOtpMutation, values.email, navigate],
+    [onVerifyOtp, onOtpVerified, values.email, navigate, setAuth],
   );
 
   const handleOtpDigitChange = (index: number, rawValue: string) => {
@@ -676,7 +676,7 @@ export default function Signup({
           role: values.role as UserRole,
         });
       } else {
-        await signupMutation.mutateAsync({
+        await signup({
           email: values.email.trim(),
           fullName: values.fullName.trim(),
           password: values.password,
@@ -730,7 +730,7 @@ export default function Signup({
       if (onResendOtp) {
         await onResendOtp(values.email.trim());
       } else {
-        await resendOtpMutation.mutateAsync(values.email.trim());
+        await resendOtp(values.email.trim());
       }
       setOtpMessage('A new code has been sent.');
       otpInputRefs.current[0]?.focus();

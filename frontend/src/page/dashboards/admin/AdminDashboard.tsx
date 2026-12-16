@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Avatar from '../../../component/intern-dashboard/Avatar';
 import OverviewStats from '../../../component/intern-dashboard/OverviewStats';
@@ -8,10 +9,10 @@ import EmptyState from '../../../component/ui/EmptyState';
 import PageHeader from '../../../component/ui/PageHeader';
 import { ChevronRightIcon } from '../../../component/ui/icons';
 import { ROLE_LABELS, ROLE_TONES, VERIFICATION_LABELS } from '../../../data/admin.data';
-import { useAdminDashboardStatsQuery } from '../../../hooks/useAdminDashboard';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
 import { formatDate, formatNumber, initialsOf } from '../../../lib/format';
 import type { AdminDashboardStats, UserRole } from '../../../lib/admin.schemas';
+import { getDashboardStats } from '../../../services/admin.service';
 import type { ApiClientError } from '../../../api/apiClient';
 
 
@@ -144,9 +145,38 @@ function RecentUsers({ stats }: { stats: AdminDashboardStats }) {
 export default function AdminDashboard() {
   useDocumentTitle('Admin Dashboard');
   const navigate = useNavigate();
-  const statsQuery = useAdminDashboardStatsQuery();
 
-  if (statsQuery.isPending) {
+  const [stats, setStats] = useState<AdminDashboardStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<ApiClientError | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const load = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+
+      try {
+        const result = await getDashboardStats(controller.signal);
+        setStats(result);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setLoadError(err as ApiClientError);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void load();
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  if (isLoading && !stats) {
     return (
       <main className="@container flex min-h-screen flex-col gap-7 bg-grey-25 pb-8 pl-4 pr-4 pt-6 font-inter sm:pl-10 sm:pr-[34px] sm:pt-8">
         <div className="h-12 w-72 max-w-full animate-pulse rounded-xl bg-grey-100" />
@@ -163,15 +193,14 @@ export default function AdminDashboard() {
     );
   }
 
-  if (statsQuery.isError || !statsQuery.data) {
-    const error = statsQuery.error as ApiClientError;
+  if (loadError || !stats) {
     return (
       <main className="@container flex min-h-screen flex-col items-center justify-center gap-4 bg-grey-25 px-5 font-inter">
         <EmptyState
           title="Couldn't load the dashboard"
-          description={error?.message ?? 'Something went wrong while loading platform stats.'}
+          description={loadError?.message ?? 'Something went wrong while loading platform stats.'}
           action={
-            <Button variant="outline" size="sm" onClick={() => void statsQuery.refetch()}>
+            <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
               Try again
             </Button>
           }
@@ -179,8 +208,6 @@ export default function AdminDashboard() {
       </main>
     );
   }
-
-  const stats = statsQuery.data;
 
   return (
     <main className="@container flex min-h-screen flex-col gap-7 bg-grey-25 pb-8 pl-4 pr-4 pt-6 font-inter sm:pl-10 sm:pr-[34px] sm:pt-8">

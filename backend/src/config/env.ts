@@ -26,6 +26,12 @@ const envSchema = z
     AWS_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
     SES_FROM_EMAIL: z.string().trim().email().optional(),
 
+    // Cloudflare R2
+    R2_ENDPOINT: z.string().url().optional(),
+    R2_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
+    R2_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
+    R2_BUCKET_NAME: z.string().trim().min(1).optional(),
+
     // Frontend
     FRONTEND_URL: z.string().url(),
     ADMIN_URL: z.string().url(),
@@ -38,6 +44,24 @@ const envSchema = z
     REFRESH_TOKEN_EXPIRES_IN: z.string().default('7d'),
   })
   .superRefine((values, ctx) => {
+
+    const r2Values = [
+      values.R2_ENDPOINT,
+      values.R2_ACCESS_KEY_ID,
+      values.R2_SECRET_ACCESS_KEY,
+      values.R2_BUCKET_NAME,
+    ];
+
+    const configuredR2Values = r2Values.filter(Boolean).length;
+
+    if (configuredR2Values !== 0 && configuredR2Values !== 4) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['R2_ENDPOINT'],
+        message: 'All four R2 environment variables must be configured together.',
+      });
+    }
+
     const hasAccessKey = Boolean(values.AWS_ACCESS_KEY_ID);
     const hasSecretKey = Boolean(values.AWS_SECRET_ACCESS_KEY);
 

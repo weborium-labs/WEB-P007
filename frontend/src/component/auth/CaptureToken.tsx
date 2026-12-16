@@ -1,31 +1,34 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import Button from '../Button';
-import { useExchangeGoogleCodeMutation } from '../../hooks/useAuthMutations';
+import { exchangeGoogleCode } from '../../services/auth.service';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
 import { dashboardPathForRole } from '../../lib/routes';
+import type { ApiClientError } from '../../api/apiClient';
+import { useAuthStore } from '../../store/auth.store';
 
 /**
  * OAuth landing route (`/verify-token`).
  *
  * The backend redirected here with a **single-use authorization code** — never
- * with a reusable access token. This component exchanges the code through a
- * TanStack Query mutation, stores the resulting session in the Zustand auth
- * store (memory only), scrubs the credentials from the URL and navigates to
- * the dashboard only after authentication has fully initialized.
+ * with a reusable access token. This component exchanges the code through the
+ * auth service, stores the resulting session in the Zustand auth store (memory
+ * only), scrubs the credentials from the URL and navigates to the dashboard
+ * only after authentication has fully initialized.
  */
 export default function CaptureToken() {
   useDocumentTitle('Signing in');
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const exchangeMutation = useExchangeGoogleCodeMutation();
+  const setAuth = useAuthStore((s) => s.setAuth);
+  const [error, setError] = useState<string | null>(null);
 
   const code = searchParams.get('code');
   const oauthError = searchParams.get('error') ?? searchParams.get('reason');
 
   // Single-use guard: prevents duplicate exchange requests (React Strict
-  // Mode double-effects, re-renders while the mutation is in flight) and
+  // Mode double-effects, re-renders while the request is in flight) and
   // keeps a failed exchange from bouncing back to /auth/login when the URL
   // is scrubbed.
   const processingRef = useRef(false);
@@ -51,27 +54,30 @@ export default function CaptureToken() {
 
     processingRef.current = true;
 
-    exchangeMutation.mutate(code, {
-      onSuccess: ({ user }) => {
+    const exchange = async () => {
+      try {
+        const { user, accessToken } = await exchangeGoogleCode(code);
+        setAuth(user, accessToken);
+
         // Same role-based landing as password login.
         navigate(dashboardPathForRole(user.role), { replace: true });
-      },
-      onError: () => {
+      } catch (err) {
         // Scrub the spent/invalid code so a refresh or replay can
         // never re-post it. The ref stays `true`, so the effect does
         // not re-run and the error UI below renders instead.
+        setError((err as ApiClientError)?.message || "We couldn't complete your Google sign-in. Please try again.");
         setSearchParams({}, { replace: true });
-      },
-    });
-  }, [code, oauthError, exchangeMutation, navigate, setSearchParams]);
+      }
+    };
+
+    void exchange();
+  }, [code, oauthError, navigate, setAuth, setSearchParams]);
 
   if (oauthError) {
     return null; // Redirecting to the failure page.
   }
 
-  if (exchangeMutation.isError) {
-    const message = exchangeMutation.error?.message || "We couldn't complete your Google sign-in. Please try again.";
-
+  if (error) {
     return (
       <main className="flex min-h-[100svh] items-center justify-center bg-canvas px-5 py-12 font-sans">
         <section className="w-full max-w-[440px] rounded-2xl border border-line-soft bg-surface p-8 text-center shadow-[0_14px_44px_rgba(20,27,42,0.10)]">
@@ -82,7 +88,7 @@ export default function CaptureToken() {
           </div>
           <h1 className="mt-4 text-[22px] font-bold tracking-[-0.02em] text-ink">Sign-in failed</h1>
           <p role="alert" className="mt-2 text-[14px] leading-6 text-ink-500">
-            {message}
+            {error}
           </p>
           <div className="mt-6">
             <Button fullWidth onClick={() => navigate('/auth/login', { replace: true })}>

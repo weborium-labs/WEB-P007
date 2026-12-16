@@ -252,7 +252,7 @@ export const googleCallback: RequestHandler = async (req, res, next) => {
       // Explicit account linking: attach this Google identity to the
       // account that initiated the flow (email match enforced inside
       // the service), then return to the profile page with a safe
-      // status flag — never a token.
+      // status flag — never a token. 
       await linkGoogleAccount(state.userId, profile);
 
       return redirectToFrontend(res, '/profile', { link: 'success' });

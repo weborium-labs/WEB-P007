@@ -30,7 +30,9 @@
   },
   "prettier": "@bokub/prettier-config",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
     "@aws-sdk/client-ses": "^3.1189.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
@@ -46,6 +48,7 @@
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "pg": "^8.23.1",
+    "pino": "^10.4.0",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -63,6 +66,7 @@
     "@types/supertest": "^6.0.3",
     "@vitest/coverage-v8": "^3.2.4",
     "oxlint": "^1.27.0",
+    "pino-pretty": "^13.2.0",
     "prettier": "^3.10.2",
     "prisma": "^7.10.1",
     "supertest": "^7.1.4",

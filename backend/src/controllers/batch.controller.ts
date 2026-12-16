@@ -151,14 +151,14 @@ export const joinInternToBatch: RequestHandler = asyncHandler(async (req, res) =
   });
 
   if (!batchExists) {
-    return res.status(404).json(new ApiError(404, 'Batch does not exist or ended tenure.'));
+    return res.status(404).json(new ApiError(404, 'Batch does not exist or ended.'));
   }
 
   // 3. Check batchCode expiry => keeping optional as of now.
 
   // 4. Check if batch is archived
   if (batchExists.isArchived) {
-    return res.status(400).json(new ApiError(400, 'Batch is not active anymore.'));
+    return res.status(400).json(new ApiError(400, 'Batch is archived.'));
   }
 
   // 5. Update user to join batch
@@ -197,5 +197,19 @@ export const joinInternToBatch: RequestHandler = asyncHandler(async (req, res) =
   // 8. Return success response
   return res.status(200).json(
     new ApiResponse(200, updatedUser, 'User joined batch successfully.')
+  );
+});
+
+export const getInternAccess: RequestHandler = asyncHandler(async (req, res) => {
+  const { userId } = getAuth(req);
+
+  const data = await batchService.getInternAccess(userId);
+
+  return res.status(200).json(
+    new ApiResponse(
+      200,
+      data,
+      'Intern access status fetched successfully.',
+    ),
   );
 });

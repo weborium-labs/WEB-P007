@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocumentTitle } from '../../../hooks/useDocumentTitle';
-import { useLogoutMutation } from '../../../hooks/useAuthMutations';
+import { logout } from '../../../services/auth.service';
 // import { isOnboardingComplete } from '../../../lib/onboarding';
 // import { useAuthStore } from '../../../store/auth.store';
 // import OnboardingCard from '../../../component/onboarding/OnboardingCard';
@@ -10,21 +11,27 @@ import Salutation from '../../../component/intern-dashboard/Salutation';
 import TasksSection from '../../../component/intern-dashboard/TaskSection';
 import TopBar from '../../../component/intern-dashboard/Topbar';
 import { CHATS, INTERN_NAME, INTERNSHIP_OPTIONS, OVERVIEW_STATS, TASKS } from '../../../data/intern-dashboard.data';
+import { useAuthStore } from '../../../store/auth.store';
 
 
 const InternDashBoard = () => {
   useDocumentTitle('Intern Dashboard');
   const navigate = useNavigate();
-  const logoutMutation = useLogoutMutation();
+  const clearAuth = useAuthStore((s) => s.clearAuth);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   // const verificationStatus = useAuthStore((s) => s.user?.verificationStatus);
   // const showOnboarding = !isOnboardingComplete(verificationStatus);
 
   const handleLogout = async () => {
-    if (logoutMutation.isPending) return;
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
 
     try {
-      await logoutMutation.mutateAsync();
+      await logout();
     } catch {
+      // The local session is cleared below even when the request fails.
+    } finally {
+      clearAuth();
     }
 
     navigate('/auth/login', { replace: true });
