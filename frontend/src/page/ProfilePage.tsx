@@ -3,17 +3,18 @@ import { Link, useSearchParams } from 'react-router-dom';
 
 import Button from '../component/Button';
 import GoogleIcon from '../assets/GoogleIcon.svg';
-import type { ApiClientError } from '../api/apiClient';
+import { apiClient, type ApiClientError } from '../api/apiClient';
 import { normalizeUsername, validateUsername } from '../lib/username';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import {
-  useChangePasswordMutation,
-  useLinkGoogleMutation,
-  useProfileQuery,
-  useSetupPasswordMutation,
-  useSyncAuthUser,
-  useUpdateProfileMutation,
-} from '../hooks/useProfile';
+  changePassword,
+  getProfile,
+  initGoogleLink,
+  setupPassword as setupPasswordRequest,
+  syncAuthUser,
+  updateProfile,
+  type UserProfile,
+} from '../services/profile.service';
 
 /**
  * Current-user profile (`/profile`).
@@ -82,12 +83,50 @@ interface FieldState {
 export default function ProfilePage() {
   useDocumentTitle('Your Profile');
 
-  const { data: profile, isLoading, isError, error, refetch } = useProfileQuery();
-  const updateMutation = useUpdateProfileMutation();
-  const passwordMutation = useChangePasswordMutation();
-  const linkMutation = useLinkGoogleMutation();
-  const setupMutation = useSetupPasswordMutation();
-  const syncAuthUser = useSyncAuthUser();
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<ApiClientError | null>(null);
+
+  // One busy flag per request so buttons can reflect progress.
+  const [isSavingDetails, setIsSavingDetails] = useState(false);
+  const [isSavingUsername, setIsSavingUsername] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [isSettingUpPassword, setIsSettingUpPassword] = useState(false);
+  const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
+  const [linkError, setLinkError] = useState('');
+
+  // First load starts with `isLoading === true`; `reloadKey` lets "Try again"
+  // re-run the same effect.
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+
+    const load = async () => {
+      try {
+        const result = await getProfile(controller.signal);
+        setProfile(result);
+        setLoadError(null);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setLoadError(err as ApiClientError);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void load();
+
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  const handleRetryLoad = () => {
+    setIsLoading(true);
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  };
 
   // Link-flow result returned by the OAuth callback (?link=success or
   // ?link_error=<safe code>). Consumed once, then scrubbed from the URL.
@@ -126,11 +165,6 @@ export default function ProfilePage() {
       usernameInputRef.current?.focus();
     }
   }, [isEditingUsername]);
-
-  // A second instance of the shared update mutation, so the username Save
-  // button reports its own pending state instead of toggling the details
-  // form's button. Same mutationFn, same cache write — no duplicated logic.
-  const usernameMutation = useUpdateProfileMutation();
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -171,18 +205,24 @@ export default function ProfilePage() {
     setSaveMessage('');
     setSaveError('');
 
+    if (isSavingDetails) return;
+    setIsSavingDetails(true);
+
     try {
-      const updated = await updateMutation.mutateAsync({
+      const updated = await updateProfile({
         phone: effectiveFields.phone.trim(),
         dob: effectiveFields.dob.trim(),
         universityName: effectiveFields.universityName.trim(),
       });
+      setProfile(updated);
       syncAuthUser(updated);
       // Reset local edits so the fresh server values become visible.
       setFields(null);
       setSaveMessage('Profile updated successfully.');
     } catch (err) {
       setSaveError((err as { message?: string })?.message || 'Could not save your changes. Please try again.');
+    } finally {
+      setIsSavingDetails(false);
     }
   };
 
@@ -191,8 +231,11 @@ export default function ProfilePage() {
     setPwMessage('');
     setPwError('');
 
+    if (isChangingPassword) return;
+    setIsChangingPassword(true);
+
     try {
-      await passwordMutation.mutateAsync({
+      await changePassword({
         currentPassword,
         newPassword,
         confirmPassword,
@@ -203,6 +246,8 @@ export default function ProfilePage() {
       setPwMessage('Password changed successfully.');
     } catch (err) {
       setPwError((err as { message?: string })?.message || 'Could not change your password. Please try again.');
+    } finally {
+      setIsChangingPassword(false);
     }
   };
 
@@ -235,25 +280,56 @@ export default function ProfilePage() {
       return;
     }
 
+    if (isSettingUpPassword) return;
+    setIsSettingUpPassword(true);
+
     try {
-      await setupMutation.mutateAsync({
+      const updated = await setupPasswordRequest({
         email: setupEmail.trim(),
         password: setupPassword,
         confirmPassword: setupConfirm,
       });
 
-      // The mutation already wrote the fresh profile into the cache, so
-      // `providers.password` is now true and the card re-renders itself.
+      // The server returns the refreshed profile, so `providers.password`
+      // is now true and the card re-renders itself.
+      setProfile(updated);
       setIsSetupOpen(false);
       setSetupPassword('');
       setSetupConfirm('');
       setSetupNotice('Password set. You can now sign in with email & password or Google.');
     } catch (err) {
       setSetupError((err as { message?: string })?.message || 'Could not set your password. Please try again.');
+    } finally {
+      setIsSettingUpPassword(false);
     }
   };
 
-  if (isLoading) {
+  const handleLinkGoogle = async () => {
+    setLinkError('');
+
+    if (isLinkingGoogle) return;
+    setIsLinkingGoogle(true);
+
+    try {
+      const { state } = await initGoogleLink();
+      const base = (apiClient.defaults.baseURL ?? '').replace(/\/+$/, '');
+
+      if (!base) {
+        throw new Error('API base URL is not configured.');
+      }
+
+      // Full browser navigation: the OAuth flow leaves the SPA. The backend
+      // returns to /profile with a `?link=` / `?link_error=<safe code>` flag.
+      window.location.href = `${base}/auth/google?state=${encodeURIComponent(state)}`;
+    } catch (err) {
+      setLinkError((err as { message?: string })?.message || 'Could not start linking. Please try again.');
+      setIsLinkingGoogle(false);
+    }
+  };
+
+  // Skeleton only when there is no data yet; a background reload keeps the
+  // current profile on screen.
+  if (isLoading && !profile) {
     return (
       <main className="flex min-h-screen items-center justify-center bg-canvas">
         <span
@@ -267,15 +343,15 @@ export default function ProfilePage() {
     );
   }
 
-  if (isError || !profile) {
+  if (loadError || !profile) {
     return (
       <main className="flex min-h-screen flex-col items-center justify-center bg-canvas px-5 text-center">
         <h1 className="text-[22px] font-bold tracking-[-0.02em] text-ink">We couldn&apos;t load your profile</h1>
         <p role="alert" className="mt-2 text-sm text-ink-500">
-          {(error as { message?: string })?.message || 'Something went wrong. Please try again.'}
+          {(loadError as { message?: string })?.message || 'Something went wrong. Please try again.'}
         </p>
         <div className="mt-6 flex gap-3">
-          <Button onClick={() => refetch()}>Try again</Button>
+          <Button onClick={handleRetryLoad}>Try again</Button>
           <Link
             to="/dashboard"
             className="rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-grey-25"
@@ -319,9 +395,8 @@ export default function ProfilePage() {
   };
 
   const saveUsername = async () => {
-    // Synchronous in-flight guard: `usernameMutation.isPending` only flips
-    // after a re-render, so a fast double-click in the same tick could pass
-    // an `isPending` check. This ref does not, so exactly one PATCH can
+    // Synchronous in-flight guard: a fast double-click in the same tick
+    // would otherwise pass a state-based check, so exactly one PATCH can
     // ever be issued per save.
     if (usernameSaveRef.current) return;
 
@@ -341,14 +416,14 @@ export default function ProfilePage() {
       return;
     }
 
+    setIsSavingUsername(true);
     usernameSaveRef.current = true;
     setUsernameNotice('');
     try {
-      // The response is the updated profile — cache it and mirror it into
-      // the auth store, so nothing needs a follow-up GET or a refresh.
-      const updated = await usernameMutation.mutateAsync({
-        username: normalized,
-      });
+      // The response is the updated profile — mirror it into local state
+      // and the auth store, so nothing needs a follow-up GET or a refresh.
+      const updated = await updateProfile({ username: normalized });
+      setProfile(updated);
       syncAuthUser(updated);
       setUsernameDraft(updated.username);
       setUsernameError('');
@@ -367,6 +442,7 @@ export default function ProfilePage() {
       const message = apiError.message || USERNAME_FALLBACK_ERROR;
       setUsernameError(message);
     } finally {
+      setIsSavingUsername(false);
       usernameSaveRef.current = false;
     }
   };
@@ -520,7 +596,7 @@ export default function ProfilePage() {
                         size="sm"
                         className="h-[42px]"
                         onClick={cancelUsernameEdit}
-                        disabled={usernameMutation.isPending}
+                        disabled={isSavingUsername}
                       >
                         Cancel
                       </Button>
@@ -528,7 +604,7 @@ export default function ProfilePage() {
                         size="sm"
                         className="h-[42px]"
                         onClick={() => void saveUsername()}
-                        loading={usernameMutation.isPending}
+                        loading={isSavingUsername}
                         loadingLabel="Saving…"
                       >
                         Save
@@ -614,7 +690,7 @@ export default function ProfilePage() {
                 </p>
               ) : null}
 
-              <Button type="submit" loading={updateMutation.isPending} loadingLabel="Saving…">
+              <Button type="submit" loading={isSavingDetails} loadingLabel="Saving…">
                 Save changes
               </Button>
             </form>
@@ -677,20 +753,16 @@ export default function ProfilePage() {
                       <Button
                         variant="outline"
                         size="sm"
-                        loading={linkMutation.isPending}
+                        loading={isLinkingGoogle}
                         loadingLabel="Redirecting…"
-                        onClick={() => linkMutation.mutate()}
+                        onClick={() => void handleLinkGoogle()}
                         endIcon={<img src={GoogleIcon} alt="" className="h-4 w-4 object-contain" />}
                       >
                         Link Google account
                       </Button>
-                      {linkMutation.isError ? (
+                      {linkError ? (
                         <p role="alert" className="mt-2 text-xs text-bad">
-                          {(
-                            linkMutation.error as {
-                              message?: string;
-                            }
-                          )?.message || 'Could not start linking. Please try again.'}
+                          {linkError}
                         </p>
                       ) : null}
                     </div>
@@ -761,7 +833,7 @@ export default function ProfilePage() {
                   <Button
                     type="submit"
                     variant="secondary"
-                    loading={passwordMutation.isPending}
+                    loading={isChangingPassword}
                     loadingLabel="Updating…"
                   >
                     Change password
@@ -862,7 +934,7 @@ export default function ProfilePage() {
                 </p>
               ) : null}
 
-              <Button type="submit" fullWidth loading={setupMutation.isPending} loadingLabel="Setting password…">
+              <Button type="submit" fullWidth loading={isSettingUpPassword} loadingLabel="Setting password…">
                 Set password
               </Button>
             </form>

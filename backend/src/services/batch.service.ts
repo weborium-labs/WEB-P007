@@ -471,3 +471,62 @@ export async function restoreBatch(actor: Actor, batchId: string) {
     return toStaffView(updated, new Date());
   });
 }
+
+
+export type InternAccessStatus =
+  | 'NOT_ASSIGNED'
+  | BatchStatus
+  | 'ARCHIVED';
+
+export async function getInternAccess(userId: string) {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      role: true,
+      batch: {
+        select: {
+          id: true,
+          name: true,
+          startDate: true,
+          endDate: true,
+          isArchived: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new ApiError(404, 'User not found.');
+  }
+
+  if (user.role !== Role.INTERN) {
+    throw new ApiError(403, 'This endpoint is only available to interns.');
+  }
+
+  if (!user.batch) {
+    return {
+      accessStatus: 'NOT_ASSIGNED' as const,
+      canAccessDashboard: false,
+      batch: null,
+    };
+  }
+
+  const now = new Date();
+
+  const accessStatus: InternAccessStatus = user.batch.isArchived
+    ? 'ARCHIVED'
+    : deriveStatus(user.batch, now);
+
+  return {
+    accessStatus,
+    canAccessDashboard: accessStatus === 'ONGOING',
+    batch: {
+      id: user.batch.id,
+      name: user.batch.name,
+      startDate: user.batch.startDate,
+      endDate: user.batch.endDate,
+      startDay: toIstDay(user.batch.startDate),
+      endDay: toIstDay(user.batch.endDate),
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import OverviewStats from '../../component/intern-dashboard/OverviewStats';
@@ -16,16 +17,17 @@ import {
   TICKET_STATUS_LABELS,
 } from '../../data/admin.data';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
-import { useAdminUserStatsQuery, useUpdateUserMutation } from '../../hooks/useAdminUsers';
 import type {
   AdminUserStats,
   AttendanceStatus,
   LeaveStatus,
   TaskStatus,
   TicketStatus,
+  UpdateUserPayload,
   UserRole,
 } from '../../lib/admin.schemas';
 import { formatDateTime, formatNumber, formatPercent, formatRatio } from '../../lib/format';
+import { getUserStats, updateUser } from '../../services/admin.service';
 import { useAuthStore } from '../../store/auth.store';
 import type { ApiClientError } from '../../api/apiClient';
 
@@ -91,8 +93,55 @@ export default function UserDetailPage() {
   const location = useLocation();
   const currentUserId = useAuthStore((s) => s.user?.id);
 
-  const statsQuery = useAdminUserStatsQuery(userId);
-  const updateUser = useUpdateUserMutation();
+  const [stats, setStats] = useState<AdminUserStats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<ApiClientError | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!userId) return;
+    const controller = new AbortController();
+
+    const load = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+
+      try {
+        const result = await getUserStats(userId, controller.signal);
+        setStats(result);
+      } catch (err) {
+        if (controller.signal.aborted) return;
+        setLoadError(err as ApiClientError);
+      } finally {
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void load();
+
+    return () => controller.abort();
+  }, [userId, reloadKey]);
+
+  const [isUpdating, setIsUpdating] = useState(false);
+  const [mutationError, setMutationError] = useState<ApiClientError | null>(null);
+
+  const handleUpdate = async (payload: UpdateUserPayload) => {
+    if (isUpdating) return;
+    setIsUpdating(true);
+    setMutationError(null);
+
+    try {
+      await updateUser(userId, payload);
+      // Stats, role badge and activation state all change — reload them.
+      setReloadKey((key) => key + 1);
+    } catch (err) {
+      setMutationError(err as ApiClientError);
+    } finally {
+      setIsUpdating(false);
+    }
+  };
 
   const handleBack = () => {
     if (location.key === 'default') {
@@ -103,18 +152,15 @@ export default function UserDetailPage() {
   };
 
   const handleRoleChange = (role: UserRole) => {
-    updateUser.mutate({ userId, payload: { role } });
+    void handleUpdate({ role });
   };
 
   const handleToggleActive = () => {
-    if (!statsQuery.data) return;
-    updateUser.mutate({
-      userId,
-      payload: { activeStatus: !statsQuery.data.profile.activeStatus },
-    });
+    if (!stats) return;
+    void handleUpdate({ activeStatus: !stats.profile.activeStatus });
   };
 
-  if (statsQuery.isPending) {
+  if (isLoading && !stats) {
     return (
       <main className="@container flex min-h-screen flex-col gap-6 bg-grey-25 pb-8 pl-4 pr-4 pt-6 font-inter sm:pl-10 sm:pr-[34px] sm:pt-8">
         <div className="h-12 w-64 max-w-full animate-pulse rounded-xl bg-grey-100" />
@@ -127,16 +173,15 @@ export default function UserDetailPage() {
     );
   }
 
-  if (statsQuery.isError || !statsQuery.data) {
-    const error = statsQuery.error as ApiClientError;
+  if (loadError || !stats) {
     return (
       <main className="@container flex min-h-screen flex-col items-center justify-center gap-4 bg-grey-25 px-5 font-inter">
         <EmptyState
           title="Couldn't load this user"
-          description={error?.message ?? 'The account may have been removed. Try again in a moment.'}
+          description={loadError?.message ?? 'The account may have been removed. Try again in a moment.'}
           action={
             <div className="flex gap-2">
-              <Button variant="outline" size="sm" onClick={() => void statsQuery.refetch()}>
+              <Button variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
                 Try again
               </Button>
               <Button variant="ghost" size="sm" onClick={() => navigate('/admin/users')}>
@@ -149,10 +194,8 @@ export default function UserDetailPage() {
     );
   }
 
-  const stats = statsQuery.data;
   const { profile, tasks, attendance, leaves, tickets, documents, membership } = stats;
   const isSelf = profile.id === currentUserId;
-  const mutationError = updateUser.error as ApiClientError | null;
 
   return (
     <main className="@container flex min-h-screen flex-col gap-6 bg-grey-25 pb-8 pl-4 pr-4 pt-6 font-inter sm:pl-10 sm:pr-[34px] sm:pt-8">
@@ -172,7 +215,7 @@ export default function UserDetailPage() {
           className="flex items-center justify-between gap-3 rounded-xl border border-bad-line bg-bad-soft px-4 py-3"
         >
           <p className="text-sm leading-5 text-bad-strong">{mutationError.message || 'Something went wrong.'}</p>
-          <Button variant="ghost" size="sm" onClick={() => updateUser.reset()}>
+          <Button variant="ghost" size="sm" onClick={() => setMutationError(null)}>
             Dismiss
           </Button>
         </div>
@@ -181,7 +224,7 @@ export default function UserDetailPage() {
       <UserProfileCard
         stats={stats}
         isSelf={isSelf}
-        isPending={updateUser.isPending}
+        isPending={isUpdating}
         onRoleChange={handleRoleChange}
         onToggleActive={handleToggleActive}
       />

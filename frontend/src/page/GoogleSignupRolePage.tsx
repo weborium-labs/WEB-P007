@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import Button from '../component/Button';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
-import { useGoogleSignupMutation } from '../hooks/useAuthMutations';
+import { googleSignup } from '../services/auth.service';
 import { RoleSelect, type UserRole } from './SignupPage';
 
 /**
@@ -23,13 +23,12 @@ export default function GoogleSignupRolePage() {
   useDocumentTitle('Choose your role');
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const signupMutation = useGoogleSignupMutation();
-
   const pending = searchParams.get('pending');
 
   const [role, setRole] = useState<UserRole | ''>('');
   const [roleError, setRoleError] = useState('');
   const [formError, setFormError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Single-use guard against duplicate submissions (React Strict Mode
   // double-effects while a redirect is already in flight).
@@ -54,23 +53,28 @@ export default function GoogleSignupRolePage() {
 
     if (submittingRef.current) return;
     submittingRef.current = true;
+    setIsSubmitting(true);
 
-    signupMutation.mutate(
-      { pending, role },
-      {
-        onSuccess: ({ code }) => {
-          // Hand off to the shared exchange step; the code is
-          // single-use and short-lived, so navigate immediately.
-          navigate(`/verify-token?code=${encodeURIComponent(code)}`, {
-            replace: true,
-          });
-        },
-        onError: (error) => {
-          submittingRef.current = false;
-          setFormError(error instanceof Error ? error.message : "We couldn't create your account. Please try again.");
-        },
-      },
-    );
+    const submit = async () => {
+      try {
+        const { code } = await googleSignup({ pending, role });
+
+        // Hand off to the shared exchange step; the code is
+        // single-use and short-lived, so navigate immediately.
+        navigate(`/verify-token?code=${encodeURIComponent(code)}`, {
+          replace: true,
+        });
+      } catch (error) {
+        submittingRef.current = false;
+        setFormError(
+          error instanceof Error ? error.message : "We couldn't create your account. Please try again.",
+        );
+      } finally {
+        setIsSubmitting(false);
+      }
+    };
+
+    void submit();
   };
 
   // Redirecting to Log In (no/expired token).
@@ -114,7 +118,7 @@ export default function GoogleSignupRolePage() {
           ) : null}
 
           <div className="mt-6">
-            <Button type="submit" fullWidth loading={signupMutation.isPending} loadingLabel="Creating your account…">
+            <Button type="submit" fullWidth loading={isSubmitting} loadingLabel="Creating your account…">
               Continue
             </Button>
           </div>
