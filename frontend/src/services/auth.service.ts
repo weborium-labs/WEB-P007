@@ -86,6 +86,17 @@ export async function logout() {
   return data;
 }
 
+/**
+ * Reload-time restore: asks the backend for the access token already stored
+ * on the session behind the refresh cookie. Nothing is regenerated or
+ * rotated here — a 401 means the caller should fall back to `refreshSession`.
+ */
+export async function getAccessToken() {
+  const { data } = await apiClient.get<AuthResponse>('/auth/access-token');
+
+  return data.data;
+}
+
 export async function forgotPassword(email: string) {
   const { data } = await apiClient.post('/auth/forgot-password', { email });
 

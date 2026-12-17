@@ -16,3 +16,44 @@ model AuthCode {
   @@index([userId])
   @@index([expiresAt])
 }
+
+// One row per signed-in device. Each device owns an independent refresh
+// credential, access token and revocation state, so logging out a laptop
+// never touches the phone session.
+//
+// Credentials are never stored in the clear: only the SHA-256 hash of the
+// refresh token, and the access token as versioned AES-256-GCM ciphertext
+// (see src/utils/token-encryption.ts).
+model UserSession {
+  id                    String    @id @default(uuid())
+  userId                String
+
+  // SHA-256 of the current refresh token (never the token itself).
+  refreshTokenHash      String
+
+  // Previous refresh hash, kept for a short grace window so a concurrent
+  // refresh from the same browser (shared cookie jar) is accepted instead
+  // of being mistaken for token theft.
+  prevRefreshTokenHash  String?
+  rotatedAt             DateTime?
+
+  // Versioned AES-256-GCM ciphertext of the latest access token, plus the
+  // expiry it was minted with. `null` once the session is revoked.
+  accessTokenEncrypted  String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime
+
+  // Informational device metadata parsed server-side from the user agent.
+  deviceName            String?
+  userAgent             String?
+  ipAddress             String?
+
+  lastActiveAt          DateTime  @default(now())
+  createdAt             DateTime  @default(now())
+  revokedAt             DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([refreshTokenExpiresAt])
+}

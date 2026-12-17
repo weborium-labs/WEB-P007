@@ -118,6 +118,13 @@ export const googleSignupSchema = {
     .strict(),
 };
 
+/** Path params of the per-session endpoints (`GET`/`DELETE /auth/sessions/:sessionId`). */
+export const sessionParamsSchema = {
+  params: z.object({
+    sessionId: z.uuid({ error: 'Session ID must be a valid UUID.' }),
+  }),
+};
+
 export type SignupInput = z.infer<typeof signupSchema.body>;
 export type VerifyOtpInput = z.infer<typeof verifyOtpSchema.body>;
 export type ResendOtpInput = z.infer<typeof resendOtpSchema.body>;
@@ -127,3 +134,4 @@ export type VerifyResetOtpInput = z.infer<typeof verifyResetOtpSchema.body>;
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema.body>;
 export type ExchangeCodeInput = z.infer<typeof exchangeCodeSchema.body>;
 export type GoogleSignupInput = z.infer<typeof googleSignupSchema.body>;
+export type SessionParamsInput = z.infer<typeof sessionParamsSchema.params>;

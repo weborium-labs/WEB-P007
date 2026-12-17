@@ -74,3 +74,23 @@ export const ClockIcon = (p: IconProps) => (
 export const ShieldIcon = (p: IconProps) => (
   <Base size={20} sw={1.5} d="M12 22C12 22 20 18 20 12V5L12 2L4 5V12C4 18 12 22 12 22Z" {...p} />
 );
+
+/** Desktop/laptop monitor, used for desktop session rows. */
+export const MonitorIcon = (p: IconProps) => (
+  <Base
+    size={20}
+    sw={1.5}
+    d="M3.5 5.5H20.5C21.0523 5.5 21.5 5.94772 21.5 6.5V15.5C21.5 16.0523 21.0523 16.5 20.5 16.5H3.5C2.94772 16.5 2.5 16.0523 2.5 15.5V6.5C2.5 5.94772 2.94772 5.5 3.5 5.5ZM8.5 20.5H15.5M12 16.5V20.5"
+    {...p}
+  />
+);
+
+/** Phone, used for mobile/tablet session rows. */
+export const PhoneIcon = (p: IconProps) => (
+  <Base
+    size={20}
+    sw={1.5}
+    d="M7.5 2.5H16.5C17.6046 2.5 18.5 3.39543 18.5 4.5V19.5C18.5 20.6046 17.6046 21.5 16.5 21.5H7.5C6.39543 21.5 5.5 20.6046 5.5 19.5V4.5C5.5 3.39543 6.39543 2.5 7.5 2.5ZM10.5 18.5H13.5"
+    {...p}
+  />
+);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import { Link, useSearchParams } from 'react-router-dom';
 
 import Button from '../component/Button';
+import ActiveSessions from '../component/ActiveSessions';
 import GoogleIcon from '../assets/GoogleIcon.svg';
 import { apiClient, type ApiClientError } from '../api/apiClient';
 import { normalizeUsername, validateUsername } from '../lib/username';
@@ -850,6 +851,9 @@ export default function ProfilePage() {
             )}
           </div>
         </div>
+
+        {/* Device & session management (wired to /auth/sessions + /auth/logout-all) */}
+        <ActiveSessions />
       </div>
 
       {/* ==============================================================

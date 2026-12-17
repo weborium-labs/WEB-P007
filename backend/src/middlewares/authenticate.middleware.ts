@@ -18,6 +18,11 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
   const token = header.slice(BEARER_PREFIX.length).trim();
 
   let userId: string;
+  // Session-bound tokens carry `sessionId` + `tokenVersion`; tokens minted
+  // before session support (and the existing contract tests) carry neither
+  // and keep the original validation path.
+  let sessionId: string | null = null;
+  let tokenVersion: number | null = null;
 
   try {
     const payload = jwt.verify(token, env.ACCESS_TOKEN_SECRET, {
@@ -29,6 +34,15 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
     }
 
     userId = payload.userId;
+
+    if ('sessionId' in payload) {
+      if (typeof payload.sessionId !== 'string' || typeof payload.tokenVersion !== 'number') {
+        throw new Error('Malformed token payload.');
+      }
+
+      sessionId = payload.sessionId;
+      tokenVersion = payload.tokenVersion;
+    }
   } catch (error) {
     if (error instanceof jwt.TokenExpiredError) {
       // The `code` lets the frontend trigger POST /auth/refresh.
@@ -40,7 +54,7 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
 
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    select: { id: true, role: true, activeStatus: true, batchId: true },
+    select: { id: true, role: true, activeStatus: true, batchId: true, tokenVersion: true },
   });
 
   if (!user) {
@@ -51,10 +65,33 @@ export const authenticate: RequestHandler = async (req, _res, next) => {
     throw new ApiError(403, 'Your account has been deactivated. Please contact HR.');
   }
 
+  if (sessionId !== null) {
+    // Session-bound token: the session must exist, belong to this user and
+    // still be live, and the token must carry the user's current version
+    // (bumped by logout-all). A revoked session is never accepted again.
+    const session = await prisma.userSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, userId: true, revokedAt: true },
+    });
+
+    if (!session || session.userId !== user.id || session.revokedAt) {
+      throw new ApiError(401, 'Session has been logged out.', [{ code: 'SESSION_REVOKED' }]);
+    }
+  }
+
+  // Version check for both paths: legacy (pre-session) tokens carry no
+  // `tokenVersion` claim and are treated as version 0, so they keep
+  // working until the user's first logout-all — after that bump they die
+  // with everything else instead of outliving it.
+  if ((tokenVersion ?? 0) !== user.tokenVersion) {
+    throw new ApiError(401, 'Session has been logged out.', [{ code: 'SESSION_REVOKED' }]);
+  }
+
   req.auth = {
     userId: user.id,
     role: user.role,
     batchId: user.batchId,
+    sessionId,
   };
 
   return next();

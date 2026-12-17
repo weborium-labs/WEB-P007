@@ -43,8 +43,25 @@ const envSchema = z
 
     ACCESS_TOKEN_EXPIRES_IN: z.string().default('15m'),
     REFRESH_TOKEN_EXPIRES_IN: z.string().default('7d'),
+
+    // AES-256-GCM key for encrypting persisted access tokens.
+    // Must be 32 random bytes, base64-encoded (openssl rand -base64 32).
+    ACCESS_TOKEN_ENCRYPTION_KEY: z.string().min(1),
   })
   .superRefine((values, ctx) => {
+
+    // The encryption key must decode to exactly 32 bytes or AES-256 cannot
+    // start. Fail at startup, never at first login.
+    const encryptionKeyBytes = Buffer.from(values.ACCESS_TOKEN_ENCRYPTION_KEY, 'base64');
+
+    if (encryptionKeyBytes.length !== 32) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ACCESS_TOKEN_ENCRYPTION_KEY'],
+        message:
+          'ACCESS_TOKEN_ENCRYPTION_KEY must be 32 random bytes, base64-encoded (generate with: openssl rand -base64 32).',
+      });
+    }
 
     const r2Values = [
       values.R2_ENDPOINT,
