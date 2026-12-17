@@ -49,6 +49,7 @@
     "passport-google-oauth20": "^2.0.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "sns-validator": "^0.3.6",
     "zod": "^4.1.12"
   },
   "devDependencies": {

@@ -8,6 +8,7 @@ import { requestContextMiddleware } from './middlewares/request-context.middlewa
 import { errorHandler } from './middlewares/error-handler.middleware.js';
 import { ApiError } from './utils/ApiError.js';
 import { ApiResponse } from './utils/ApiResponse.js';
+import sesWebhookRouter from './routes/ses-webhook.routes.js';
 
 export const app: Express = express();
 
@@ -21,6 +22,8 @@ const explicitOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173,http:
   .filter(Boolean);
 
 app.use(helmet());
+
+app.use(sesWebhookRouter);
 
 app.use(
   cors({
