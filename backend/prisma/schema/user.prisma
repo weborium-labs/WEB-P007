@@ -46,6 +46,10 @@ model User {
   otpExpiresAt       DateTime?
   otpAttempts        Int                @default(0)
 
+  // Session management: incremented by logout-all to invalidate every
+  // previously issued access/refresh token in a single atomic write.
+  tokenVersion       Int                @default(0)
+
   // Batch Relations
   batchId            String?
   batch              Batch?             @relation("BatchInterns", fields: [batchId], references: [id], onDelete: SetNull)
@@ -73,6 +77,9 @@ model User {
 
   // Chat Messages
   messagesSent       Message[]
+
+  // Device sessions (one row per signed-in device)
+  sessions           UserSession[]
 
   @@index([email])
   @@index([role])

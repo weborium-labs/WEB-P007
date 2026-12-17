@@ -1,10 +1,10 @@
-import jwt from 'jsonwebtoken';
 import type { User } from '../generated/prisma/client.js';
 
 import { env } from '../config/env.js';
 import { prisma } from '../lib/prisma.js';
 import { ApiError } from '../utils/ApiError.js';
 import { emailService } from './email.service.js';
+import { createSession, type DeviceMeta } from './session.service.js';
 import {
   getPasswordResetOtpEmailTemplate,
   getSignupOtpEmailTemplate,
@@ -22,9 +22,6 @@ import type {
   VerifyOtpInput,
   VerifyResetOtpInput,
 } from '../validators/auth.validator.js';
-
-const accessTokenSecret = env.ACCESS_TOKEN_SECRET;
-const refreshTokenSecret = env.REFRESH_TOKEN_SECRET;
 
 /**
  * The single canonical public user shape returned by every authenticated
@@ -45,69 +42,20 @@ export const toPublicUser = (user: User) => ({
 
 export type PublicUser = ReturnType<typeof toPublicUser>;
 
-const generateAccessToken = (user: User): string => {
-  return jwt.sign(
-    {
-      userId: user.id,
-      role: user.role,
-    },
-    accessTokenSecret,
-    {
-      algorithm: 'HS256',
-      expiresIn: env.ACCESS_TOKEN_EXPIRES_IN as jwt.SignOptions['expiresIn'],
-    },
-  );
-};
-
-const generateRefreshToken = (user: User): string => {
-  return jwt.sign(
-    {
-      userId: user.id,
-    },
-    refreshTokenSecret,
-    {
-      algorithm: 'HS256',
-      expiresIn: env.REFRESH_TOKEN_EXPIRES_IN as jwt.SignOptions['expiresIn'],
-    },
-  );
-};
-
-export const createAuthTokens = async (user: User) => {
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
+/**
+ * Issues the token pair for a freshly authenticated user by creating a new
+ * device session (row persisted before the caller reports login success).
+ *
+ * `meta` is informational device metadata (user agent / IP) parsed and
+ * stored server-side — never trusted as an authentication signal.
+ */
+export const createAuthTokens = async (user: User, meta?: DeviceMeta) => {
+  const { accessToken, refreshToken } = await createSession(user, meta ?? { userAgent: null, ipAddress: null });
 
   return {
     accessToken,
     refreshToken,
   };
-};
-
-export const verifyRefreshToken = async (token: string): Promise<User> => {
-  try {
-    const decoded = jwt.verify(token, refreshTokenSecret, {
-      algorithms: ['HS256'],
-    });
-
-    if (typeof decoded === 'string' || typeof decoded.userId !== 'string') {
-      throw new ApiError(401, 'Invalid refresh token.');
-    }
-
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-    });
-
-    if (!user || !user.activeStatus) {
-      throw new ApiError(401, 'Invalid or inactive user session.');
-    }
-
-    return user;
-  } catch (error) {
-    if (error instanceof ApiError) {
-      throw error;
-    }
-
-    throw new ApiError(401, 'Invalid or expired refresh token.');
-  }
 };
 
 /// for noraml auth ///
@@ -186,7 +134,7 @@ export const signup = async (input: SignupInput) => {
   return { user };
 };
 
-export const verifyOtp = async (input: VerifyOtpInput) => {
+export const verifyOtp = async (input: VerifyOtpInput, meta?: DeviceMeta) => {
   const { email, otp } = input;
 
   const user = await prisma.user.findUnique({ where: { email } });
@@ -242,8 +190,7 @@ export const verifyOtp = async (input: VerifyOtpInput) => {
     )
     .catch((err) => console.error('[Welcome Email Error]:', err));
 
-  const accessToken = generateAccessToken(verifiedUser);
-  const refreshToken = generateRefreshToken(verifiedUser);
+  const { accessToken, refreshToken } = await createAuthTokens(verifiedUser, meta);
 
   return {
     user: toPublicUser(verifiedUser),
@@ -289,7 +236,7 @@ export const resendOtp = async (input: ResendOtpInput) => {
   return { email: user.email };
 };
 
-export const login = async (input: LoginInput) => {
+export const login = async (input: LoginInput, meta?: DeviceMeta) => {
   const { identifier, password } = input;
   const normalized = identifier.toLowerCase();
 
@@ -346,8 +293,7 @@ export const login = async (input: LoginInput) => {
     },
   });
 
-  const accessToken = generateAccessToken(updatedUser);
-  const refreshToken = generateRefreshToken(updatedUser);
+  const { accessToken, refreshToken } = await createAuthTokens(updatedUser, meta);
 
   return {
     user: toPublicUser(updatedUser),

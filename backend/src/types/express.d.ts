@@ -5,6 +5,8 @@ export interface AuthContext {
   userId: string;
   role: Role;
   batchId: string | null;
+  /** Device session the access token belongs to; null for legacy (pre-session) tokens. */
+  sessionId: string | null;
 }
 
 /** Output of the `validate` middleware (parsed and coerced by Zod). */

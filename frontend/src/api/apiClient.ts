@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { useAuthStore } from '../store/auth.store';
+import { useAuthStore, type AuthUser } from '../store/auth.store';
 
 /**
  * Normalized error shape every caller receives from `apiClient`.
@@ -60,6 +60,52 @@ apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
   return config;
 });
 
+/**
+ * Refresh result shared by the interceptor and the bootstrap flow.
+ * `user` is returned by the backend whenever it can resolve it.
+ */
+interface RefreshResult {
+  accessToken: string;
+  user?: AuthUser;
+}
+
+/**
+ * Single-flight refresh.
+ *
+ * Several 401s can land in the same tick (parallel GETs after an access
+ * token expires). They must share ONE `POST /auth/refresh` round-trip —
+ * the backend rotates the refresh token on every refresh, so issuing
+ * concurrent rotations from the same browser is exactly the race the
+ * server's grace window exists to absorb, and it is avoidable here.
+ */
+let refreshInFlight: Promise<RefreshResult> | null = null;
+
+const performRefresh = (): Promise<RefreshResult> => {
+  if (!refreshInFlight) {
+    refreshInFlight = apiClient
+      .post<{ data: { accessToken: string; user?: RefreshResult['user'] } }>('/auth/refresh')
+      .then(({ data }) => {
+        const { accessToken, user } = data.data;
+
+        if (user) {
+          useAuthStore.getState().setAuth(user, accessToken);
+        } else {
+          useAuthStore.getState().setAccessToken(accessToken);
+        }
+
+        return { accessToken, user };
+      })
+      .finally(() => {
+        refreshInFlight = null;
+      });
+  }
+
+  return refreshInFlight;
+};
+
+/** Explicit refresh used by `AuthInitializer` (shared with the interceptor). */
+export const refreshSession = (): Promise<RefreshResult> => performRefresh();
+
 apiClient.interceptors.response.use(
   (response) => response,
   async (
@@ -77,19 +123,23 @@ apiClient.interceptors.response.use(
       originalRequest &&
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/login') &&
-      !originalRequest.url?.includes('/auth/refresh')
+      !originalRequest.url?.includes('/auth/refresh') &&
+      // The bootstrap call handles its own refresh fallback explicitly —
+      // an auto-refresh here would race with it on every page load.
+      !originalRequest.url?.includes('/auth/access-token')
     ) {
       originalRequest._retry = true;
       try {
-        const { data } = await apiClient.post<{
-          data: { accessToken: string };
-        }>('/auth/refresh');
-        const newToken = data.data.accessToken;
-        useAuthStore.getState().setAccessToken(newToken);
-        originalRequest.headers.Authorization = `Bearer ${newToken}`;
+        const { accessToken } = await performRefresh();
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);
-      } catch {
-        useAuthStore.getState().clearAuth();
+      } catch (refreshError) {
+        // An HTTP status on the refresh itself means the session is really
+        // gone. A network failure (no status) must NOT sign the user out —
+        // the next request will simply retry.
+        if ((refreshError as ApiClientError | undefined)?.status !== undefined) {
+          useAuthStore.getState().clearAuth();
+        }
       }
     }
 

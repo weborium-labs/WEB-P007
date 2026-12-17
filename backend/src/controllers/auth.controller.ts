@@ -1,9 +1,10 @@
-import type { RequestHandler, Response } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
 import type { Profile } from 'passport-google-oauth20';
 import ms from 'ms';
 
 import { env } from '../config/env.js';
 import passport from '../config/passport.js';
+import { getAuth } from '../middlewares/authenticate.middleware.js';
 import { getValidated } from '../middlewares/validate.middleware.js';
 import { ApiError } from '../utils/ApiError.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
@@ -17,11 +18,21 @@ import {
   signup as signupService,
   toPublicUser,
   verifyOtp as verifyOtpService,
-  verifyRefreshToken,
   verifyResetOtp as verifyResetOtpService,
 } from '../services/auth.service.js';
 import { consumeAuthCode, issueAuthCode } from '../services/auth-code.service.js';
 import { createGoogleUser, linkGoogleAccount, resolveGoogleLogin } from '../services/google-auth.service.js';
+import {
+  collectDeviceMeta,
+  getOwnedSession,
+  listSessions as listSessionsService,
+  refreshSessionTokens,
+  revokeAllSessions,
+  revokeCurrentSession,
+  revokeOwnedSession,
+  retrieveStoredAccessToken,
+  toSafeSession,
+} from '../services/session.service.js';
 import {
   clearNonceCookie,
   generateOAuthNonce,
@@ -41,6 +52,7 @@ import type {
   LoginInput,
   ResendOtpInput,
   ResetPasswordInput,
+  SessionParamsInput,
   SignupInput,
   VerifyOtpInput,
   VerifyResetOtpInput,
@@ -72,6 +84,18 @@ const clearRefreshCookie = (res: Response): void => {
     sameSite: 'lax',
     path: REFRESH_COOKIE_PATH,
   });
+};
+
+const BEARER_PREFIX = 'Bearer ';
+
+/** Bearer access token of the request, if any (used to locate the session on logout). */
+const bearerAccessToken = (req: Request): string | undefined => {
+  const header = req.headers.authorization;
+
+  if (!header?.startsWith(BEARER_PREFIX)) return undefined;
+
+  const token = header.slice(BEARER_PREFIX.length).trim();
+  return token.length > 0 ? token : undefined;
 };
 
 /* -------------------------------------------------------------------------- */
@@ -315,7 +339,7 @@ export const exchangeGoogleCode: RequestHandler = asyncHandler(async (req, res) 
 
   const user = await consumeAuthCode(code);
 
-  const { accessToken, refreshToken } = await createAuthTokens(user);
+  const { accessToken, refreshToken } = await createAuthTokens(user, collectDeviceMeta(req));
 
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions);
 
@@ -332,11 +356,14 @@ export const refreshAccessToken: RequestHandler = async (req, res, next) => {
       throw new ApiError(401, 'Refresh token is missing.');
     }
 
-    const user = await verifyRefreshToken(refreshToken);
+    const { accessToken, refreshToken: newRefreshToken, user } = await refreshSessionTokens(refreshToken);
 
-    const { accessToken, refreshToken: newRefreshToken } = await createAuthTokens(user);
-
-    res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, refreshCookieOptions);
+    // Rotation succeeded. On the concurrency-grace path `newRefreshToken`
+    // is null: the browser already holds the newest rotation, so the cookie
+    // must be left untouched.
+    if (newRefreshToken) {
+      res.cookie(REFRESH_COOKIE_NAME, newRefreshToken, refreshCookieOptions);
+    }
 
     return res
       .status(200)
@@ -347,11 +374,134 @@ export const refreshAccessToken: RequestHandler = async (req, res, next) => {
   }
 };
 
-export const logout: RequestHandler = (_req, res) => {
+/**
+ * `GET /auth/access-token` — application reload restores the *existing*
+ * access token of the session behind the refresh cookie. No token is minted,
+ * no refresh token is rotated, no session is created.
+ *
+ * A `TOKEN_EXPIRED` failure means "the session is fine but there is no
+ * usable stored access token" — the cookie is kept so the client can call
+ * `POST /auth/refresh`. Any other failure invalidates the credential and
+ * clears the cookie.
+ */
+export const getAccessToken: RequestHandler = async (req, res, next) => {
+  try {
+    const refreshToken = req.cookies?.[REFRESH_COOKIE_NAME];
+
+    if (!refreshToken || typeof refreshToken !== 'string') {
+      throw new ApiError(401, 'Refresh token is missing.');
+    }
+
+    const { accessToken, user } = await retrieveStoredAccessToken(refreshToken);
+
+    return res
+      .status(200)
+      .json(new ApiResponse(200, { accessToken, user: toPublicUser(user) }, 'Access token restored.'));
+  } catch (error) {
+    const tokenUnavailable =
+      error instanceof ApiError &&
+      error.errors.some(
+        (entry) =>
+          typeof entry === 'object' &&
+          entry !== null &&
+          (entry as { code?: unknown }).code === 'TOKEN_EXPIRED',
+      );
+
+    if (!tokenUnavailable) {
+      clearRefreshCookie(res);
+    }
+
+    return next(error);
+  }
+};
+
+/**
+ * Logout of the *current* device only. Unauthenticated by contract: an
+ * absent/invalid credential still clears the cookie and returns 200, and
+ * other device sessions are never touched.
+ */
+export const logout: RequestHandler = async (req, res, next) => {
+  try {
+    const cookie = req.cookies?.[REFRESH_COOKIE_NAME];
+
+    await revokeCurrentSession(
+      typeof cookie === 'string' ? cookie : undefined,
+      bearerAccessToken(req),
+    );
+
+    clearRefreshCookie(res);
+
+    return res.status(200).json(new ApiResponse(200, null, 'Logged out successfully.'));
+  } catch (error) {
+    return next(error);
+  }
+};
+
+/**
+ * `POST /auth/logout-all` — bumps `User.tokenVersion` and revokes every
+ * live session atomically, so all outstanding access *and* refresh tokens
+ * (every device) stop working immediately.
+ */
+export const logoutAll: RequestHandler = asyncHandler(async (req, res) => {
+  const { userId } = getAuth(req);
+
+  await revokeAllSessions(userId);
+
   clearRefreshCookie(res);
 
-  return res.status(200).json(new ApiResponse(200, null, 'Logged out successfully.'));
-};
+  return res.status(200).json(new ApiResponse(200, null, 'Logged out from all devices.'));
+});
+
+/* -------------------------------------------------------------------------- */
+/*  Session management (own sessions only, safe fields only)                   */
+/* -------------------------------------------------------------------------- */
+
+export const listSessions: RequestHandler = asyncHandler(async (req, res) => {
+  const { userId, sessionId } = getAuth(req);
+
+  const sessions = await listSessionsService(userId, sessionId);
+
+  return res.status(200).json(new ApiResponse(200, { sessions }, 'Active sessions fetched successfully.'));
+});
+
+export const getSessionDetail: RequestHandler = asyncHandler(async (req, res) => {
+  const { sessionId } = getValidated<SessionParamsInput>(req, 'params');
+  const auth = getAuth(req);
+
+  // Ownership is enforced inside the query: another user's session ID is
+  // indistinguishable from a nonexistent one (404).
+  const session = await getOwnedSession(auth.userId, sessionId);
+
+  if (!session || session.revokedAt) {
+    throw new ApiError(404, 'Session not found.');
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, { session: toSafeSession(session, auth.sessionId) }, 'Session fetched successfully.'));
+});
+
+export const revokeSession: RequestHandler = asyncHandler(async (req, res) => {
+  const { sessionId } = getValidated<SessionParamsInput>(req, 'params');
+  const auth = getAuth(req);
+
+  const result = await revokeOwnedSession(auth.userId, sessionId);
+
+  if (!result) {
+    throw new ApiError(404, 'Session not found.');
+  }
+
+  const wasCurrent = sessionId === auth.sessionId;
+
+  // Revoking this device ends this browser's session: drop its cookie too.
+  if (wasCurrent) {
+    clearRefreshCookie(res);
+  }
+
+  return res
+    .status(200)
+    .json(new ApiResponse(200, { revoked: true, wasCurrent }, 'Session logged out successfully.'));
+});
 
 // email login ///
 export const signup: RequestHandler = asyncHandler(async (req, res) => {
@@ -365,7 +515,7 @@ export const signup: RequestHandler = asyncHandler(async (req, res) => {
 
 export const verifyOtp: RequestHandler = asyncHandler(async (req, res) => {
   const input = getValidated<VerifyOtpInput>(req, 'body');
-  const { user, accessToken, refreshToken } = await verifyOtpService(input);
+  const { user, accessToken, refreshToken } = await verifyOtpService(input, collectDeviceMeta(req));
 
   // Establish the session in the same step the frontend verifies its email,
   // so the store never ends up "authenticated" without a token.
@@ -385,7 +535,7 @@ export const resendOtp: RequestHandler = asyncHandler(async (req, res) => {
 
 export const login: RequestHandler = asyncHandler(async (req, res) => {
   const input = getValidated<LoginInput>(req, 'body');
-  const { user, accessToken, refreshToken } = await loginService(input);
+  const { user, accessToken, refreshToken } = await loginService(input, collectDeviceMeta(req));
 
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions);
 

@@ -1,0 +1,148 @@
+import type { RequestHandler } from 'express';
+
+import { getAuth } from '../middlewares/authenticate.middleware.js';
+import { getValidated } from '../middlewares/validate.middleware.js';
+
+import * as notificationService from '../services/notification.service.js';
+
+import type {
+    CreateNotificationInput,
+    ListNotificationsQuery,
+    NotificationIdParams,
+    UpdateNotificationInput,
+} from '../validators/notification.validator.js';
+
+import { ApiResponse } from '../utils/ApiResponse.js';
+import { asyncHandler } from '../utils/asyncHandler.js';
+
+const notificationIdOf = (req: Parameters<RequestHandler>[0]) => {
+    const { notificationId } =
+        getValidated<NotificationIdParams>(req, 'params');
+
+    return notificationId;
+};
+
+/**
+ * POST /notifications
+ */
+export const createNotification: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const input =
+            getValidated<CreateNotificationInput>(req, 'body');
+
+        const data = await notificationService.createNotification(input);
+
+        return res
+            .status(201)
+            .json(
+                new ApiResponse(
+                    201,
+                    data,
+                    'Notification created successfully.',
+                ),
+            );
+    },
+);
+
+/**
+ * GET /notifications
+ */
+export const listNotifications: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const { userId } = getAuth(req);
+
+        const query =
+            getValidated<ListNotificationsQuery>(req, 'query');
+
+        const data = await notificationService.listNotifications(
+            userId,
+            query,
+        );
+
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    data,
+                    'Notifications fetched successfully.',
+                ),
+            );
+    },
+);
+
+/**
+ * GET /notifications/:notificationId
+ */
+export const getNotification: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const { userId } = getAuth(req);
+
+        const data = await notificationService.getNotification(
+            userId,
+            notificationIdOf(req),
+        );
+
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    data,
+                    'Notification fetched successfully.',
+                ),
+            );
+    },
+);
+
+/**
+ * PATCH /notifications/:notificationId
+ */
+export const updateNotification: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const { userId } = getAuth(req);
+
+        const input =
+            getValidated<UpdateNotificationInput>(req, 'body');
+
+        const data = await notificationService.updateNotification(
+            userId,
+            notificationIdOf(req),
+            input,
+        );
+
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    data,
+                    'Notification updated successfully.',
+                ),
+            );
+    },
+);
+
+/**
+ * DELETE /notifications/:notificationId
+ */
+export const deleteNotification: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const { userId } = getAuth(req);
+
+        const data = await notificationService.deleteNotification(
+            userId,
+            notificationIdOf(req),
+        );
+
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    data,
+                    'Notification deleted successfully.',
+                ),
+            );
+    },
+);

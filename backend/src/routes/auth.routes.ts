@@ -1,17 +1,23 @@
 import { Router } from 'express';
 import passport from '../config/passport.js';
+import { authenticate } from '../middlewares/authenticate.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
   exchangeGoogleCode,
   forgotPassword,
   forwardProviderError,
+  getAccessToken,
+  getSessionDetail,
   googleCallback,
+  listSessions,
   login,
   logout,
+  logoutAll,
   oauthFailure,
   refreshAccessToken,
   resendOtp,
   resetPassword,
+  revokeSession,
   signup,
   signupWithGoogleRole,
   startGoogleAuth,
@@ -29,6 +35,7 @@ import {
   resetPasswordSchema,
   exchangeCodeSchema,
   googleSignupSchema,
+  sessionParamsSchema,
 } from '../validators/auth.validator.js';
 
 const router: Router = Router();
@@ -60,5 +67,14 @@ router.post('/reset-password', validate(resetPasswordSchema), resetPassword);
 
 router.post('/refresh', refreshAccessToken);
 router.post('/logout', logout);
+
+// Reload: restore the existing access token without regenerating anything.
+router.get('/access-token', getAccessToken);
+
+// Session & device management (own sessions only).
+router.get('/sessions', authenticate, listSessions);
+router.get('/sessions/:sessionId', authenticate, validate(sessionParamsSchema), getSessionDetail);
+router.delete('/sessions/:sessionId', authenticate, validate(sessionParamsSchema), revokeSession);
+router.post('/logout-all', authenticate, logoutAll);
 
 export default router;

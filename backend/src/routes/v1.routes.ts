@@ -6,7 +6,8 @@ import teamRoutes from './team.routes.js';
 import userRoutes from './user.routes.js';
 import adminRoutes from './admin.routes.js';
 import internRoutes from './intern.routes.js';
-import documentRoutes from './document.routes.js'
+import documentRoutes from './document.routes.js';
+import notificationRoutes from './notification.routes.js';
 
 const router: Router = Router();
 
@@ -25,5 +26,7 @@ router.use('/users', userRoutes);
 router.use('/admin', adminRoutes);
 
 router.use('/documents', documentRoutes);
+
+router.use('/notifications', notificationRoutes);
 
 export default router;
