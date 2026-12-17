@@ -25,6 +25,7 @@ const envSchema = z
     AWS_ACCESS_KEY_ID: z.string().trim().min(1).optional(),
     AWS_SECRET_ACCESS_KEY: z.string().trim().min(1).optional(),
     SES_FROM_EMAIL: z.string().trim().email().optional(),
+    SES_TOPIC_ARN: z.string().trim().min(1).optional(),
 
     // Cloudflare R2
     R2_ENDPOINT: z.string().url().optional(),
