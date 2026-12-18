@@ -16,17 +16,18 @@ import {
   verifyResetOtp,
 } from '../services/auth.service';
 import { useAuthStore } from '../store/auth.store';
+import { useToast } from '../context/ToastContext';
 
 type ResetStep = 'email' | 'otp' | 'new-password' | null;
 
 export default function Login() {
   useDocumentTitle('Log In');
   const navigate = useNavigate();
+  const { addToast } = useToast();
 
   // Login Form State
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [formError, setFormError] = useState('');
 
   // Reset Password Flow State
   const [resetStep, setResetStep] = useState<ResetStep>(null);
@@ -44,8 +45,6 @@ export default function Login() {
   const [isVerifyOpen, setIsVerifyOpen] = useState(false);
   const [verifyEmail, setVerifyEmail] = useState('');
   const [verifyDigits, setVerifyDigits] = useState(['', '', '', '']);
-  const [verifyError, setVerifyError] = useState('');
-  const [verifySuccess, setVerifySuccess] = useState('');
 
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const verifyRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -76,10 +75,9 @@ export default function Login() {
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
-    setFormError('');
 
     if (!identifier.trim() || !password) {
-      setFormError('Please enter your username/email and password.');
+      addToast('Please enter your username/email and password.', 'error', 5000, 'Missing details');
       return;
     }
 
@@ -106,19 +104,17 @@ export default function Login() {
           ? identifier.trim().toLowerCase()
           : (apiError.email ?? '');
 
-        setFormError(apiError.message || 'Email not verified.');
+        addToast(apiError.message || 'Email not verified.', 'error', 5000, 'Email not verified');
 
         if (emailForVerification) {
           setVerifyEmail(emailForVerification);
           setVerifyDigits(['', '', '', '']);
-          setVerifyError('');
-          setVerifySuccess('');
           setIsVerifyOpen(true);
         }
         return;
       }
 
-      setFormError(apiError.message || 'Invalid credentials.');
+      addToast(apiError.message || 'Invalid credentials.', 'error', 5000, 'Sign in failed');
     } finally {
       setIsLoginBusy(false);
     }
@@ -128,7 +124,7 @@ export default function Login() {
     const baseUri = import.meta.env.VITE_GOOGLE_CALLBACK_URI?.replace(/\/+$/, '');
 
     if (!baseUri) {
-      setFormError('Google sign-in is not configured.');
+      addToast('Google sign-in is not configured.', 'error', 5000, 'Sign-in unavailable');
       return;
     }
 
@@ -276,9 +272,6 @@ export default function Login() {
   // A successful verify-otp *is* a login: the endpoint marks the account
   // verified, issues tokens and we store the session here.
   const submitVerifyOtp = async (code: string) => {
-    setVerifyError('');
-    setVerifySuccess('');
-
     if (isVerifyingOtp) return;
     setIsVerifyingOtp(true);
 
@@ -291,7 +284,7 @@ export default function Login() {
       setIsVerifyOpen(false);
       navigate(dashboardPathForRole(user.role), { replace: true });
     } catch (err: unknown) {
-      setVerifyError((err as { message?: string })?.message || 'Invalid OTP code.');
+      addToast((err as { message?: string })?.message || 'Invalid OTP code.', 'error', 5000, 'Verification failed');
     } finally {
       setIsVerifyingOtp(false);
     }
@@ -302,8 +295,6 @@ export default function Login() {
     const next = [...verifyDigits];
     next[index] = digit;
     setVerifyDigits(next);
-    setVerifyError('');
-    setVerifySuccess('');
 
     if (digit && index < 3) {
       verifyRefs.current[index + 1]?.focus();
@@ -328,23 +319,18 @@ export default function Login() {
       next[i] = d;
     });
     setVerifyDigits(next);
-    setVerifyError('');
-    setVerifySuccess('');
     if (pasted.length === 4) void submitVerifyOtp(pasted);
   };
 
   const handleResendVerify = async () => {
-    setVerifyError('');
-    setVerifySuccess('');
-
     if (isResendingOtp) return;
     setIsResendingOtp(true);
 
     try {
       await resendOtp(verifyEmail);
-      setVerifySuccess('A new code has been sent to your email.');
+      addToast('A new code has been sent to your email.', 'success', undefined, 'Code sent');
     } catch (err: unknown) {
-      setVerifyError((err as { message?: string })?.message || 'Could not send a new code.');
+      addToast((err as { message?: string })?.message || 'Could not send a new code.', 'error', 5000, 'Resend failed');
     } finally {
       setIsResendingOtp(false);
     }
@@ -379,7 +365,6 @@ export default function Login() {
                   value={identifier}
                   onChange={(e) => {
                     setIdentifier(e.target.value);
-                    setFormError('');
                   }}
                   className="h-[46px] w-full rounded-xl border border-grey-100 bg-surface px-4 text-[14px] text-ink outline-none placeholder:text-ink-400 focus:border-brand focus:ring-4 focus:ring-brand/10"
                 />
@@ -391,17 +376,10 @@ export default function Login() {
                   value={password}
                   onChange={(e) => {
                     setPassword(e.target.value);
-                    setFormError('');
                   }}
                   className="h-[46px] w-full rounded-xl border border-grey-100 bg-surface px-4 text-[14px] text-ink outline-none placeholder:text-ink-400 focus:border-brand focus:ring-4 focus:ring-brand/10"
                 />
               </div>
-
-              {formError ? (
-                <p role="alert" className="mx-auto mt-3 max-w-[440px] text-left text-[13px] text-bad">
-                  {formError}
-                </p>
-              ) : null}
 
               <div className="mx-auto mt-8 flex w-full max-w-[538px] flex-col items-stretch gap-2.5 sm:mt-10 sm:flex-row sm:items-center sm:gap-4 lg:mt-12">
                 <Button
@@ -684,14 +662,6 @@ export default function Login() {
             <div className="mt-4 flex min-h-5 items-center justify-center">
               {isVerifyingOtp ? (
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-r-transparent" />
-              ) : verifyError ? (
-                <p role="alert" className="text-center text-[13px] font-medium text-bad-bright">
-                  {verifyError}
-                </p>
-              ) : verifySuccess ? (
-                <p role="status" className="text-center text-[13px] font-medium text-ok-bright">
-                  {verifySuccess}
-                </p>
               ) : null}
             </div>
 

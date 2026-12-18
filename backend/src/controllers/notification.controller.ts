@@ -12,6 +12,11 @@ import type {
     UpdateNotificationInput,
 } from '../validators/notification.validator.js';
 
+import {
+    canAcceptNotificationConnection,
+    openNotificationStream,
+} from '../services/notification-stream.service.js';
+
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 
@@ -20,6 +25,29 @@ const notificationIdOf = (req: Parameters<RequestHandler>[0]) => {
         getValidated<NotificationIdParams>(req, 'params');
 
     return notificationId;
+};
+
+/**
+ * GET /notifications/stream
+ *
+ * Opens a persistent, authenticated notification stream.
+ */
+export const streamNotifications: RequestHandler = (req, res) => {
+    const { userId, sessionId } = getAuth(req);
+
+    if (!canAcceptNotificationConnection(userId)) {
+        return res
+            .status(429)
+            .json(
+                new ApiResponse(
+                    429,
+                    null,
+                    'Too many active notification connections.',
+                ),
+            );
+    }
+
+    openNotificationStream(req, res, userId, sessionId);
 };
 
 /**

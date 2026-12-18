@@ -4,15 +4,18 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
   type SVGProps,
 } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
+import { gsap } from 'gsap';
 
 import { UsersIcon } from '../ui/icons';
 import { useAuthStore } from '../../store/auth.store';
+import { LogOut, User2 } from 'lucide-react';
 
 /* -------------------------------------------------------------------------- */
 /*  Constants                                                                  */
@@ -23,6 +26,7 @@ const COLLAPSED_WIDTH = 72;
 const TOPBAR_HEIGHT = 56;
 const STORAGE_KEY = 'sidebar-collapsed';
 const SIDEBAR_ID = 'app-sidebar';
+const MENU_ID = 'app-more-menu';
 /** Matches Tailwind's `lg` breakpoint. At/above this the sidebar is docked. */
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
@@ -113,8 +117,12 @@ const DrawerIcon = (p: IconProps) => (
     {...p}
   />
 );
-const MenuIcon = (p: IconProps) => <StrokeIcon d="M4 6H20M4 12H20M4 18H20" {...p} />;
-const CloseIcon = (p: IconProps) => <StrokeIcon d="M6 6L18 18M18 6L6 18" {...p} />;
+const MoreIcon = (p: IconProps) => (
+  <StrokeIcon
+    d="M13 12C13 12.5523 12.5523 13 12 13C11.4477 13 11 12.5523 11 12C11 11.4477 11.4477 11 12 11C12.5523 11 13 11.4477 13 12ZM20 12C20 12.5523 19.5523 13 19 13C18.4477 13 18 12.5523 18 12C18 11.4477 18.4477 11 19 11C19.5523 11 20 11.4477 20 12ZM6 12C6 12.5523 5.55228 13 5 13C4.44772 13 4 12.5523 4 12C4 11.4477 4.44772 11 5 11C5.55228 11 6 11.4477 6 12Z"
+    {...p}
+  />
+);
 const DashboardIcon = (p: IconProps) => (
   <StrokeIcon
     d="M4 3H9C9.55228 3 10 3.44772 10 4V11C10 11.5523 9.55228 12 9 12H4C3.44772 12 3 11.5523 3 11V4C3 3.44772 3.44772 3 4 3ZM15 3H20C20.5523 3 21 3.44772 21 4V7C21 7.55228 20.5523 8 20 8H15C14.4477 8 14 7.55228 14 7V4C14 3.44772 14.4477 3 15 3ZM15 12H20C20.5523 12 21 12.4477 21 13V20C21 20.5523 20.5523 21 20 21H15C14.4477 21 14 20.5523 14 20V13C14 12.4477 14.4477 12 15 12ZM4 16H9C9.55228 16 10 16.4477 10 17V20C10 20.5523 9.55228 21 9 21H4C3.44772 21 3 20.5523 3 20V17C3 16.4477 3.44772 16 4 16Z"
@@ -202,10 +210,12 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: DashboardIcon },
-  { label: 'Batches & Teams', to: '/batches-teams', icon: TeamsIcon },
+  { label: 'Cohort', to: '/batches-teams', icon: TeamsIcon },
   { label: 'Chats', to: '/chats', icon: ChatsIcon },
   { label: 'Tasks', to: '/tasks', icon: TasksIcon },
   { label: 'Tickets', to: '/tickets', icon: TicketsIcon },
+  { label: 'Profile', to: '/profile', icon: User2 },
+  { label: 'Logout', to: '/logout', icon: LogOut },
 ];
 
 /** Rendered directly after "Dashboard" and only for admins. */
@@ -215,8 +225,7 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [{ label: 'Users', to: '/admin/users
 /*  Components                                                                 */
 /* -------------------------------------------------------------------------- */
 
-const ICON_BUTTON =
-  'flex h-10 w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-ink outline-none transition-colors hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30';
+const ICON_BUTTON = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-ink outline-none transition-colors hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30';
 
 const SidebarLink = memo(function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const Icon = item.icon;
@@ -231,12 +240,31 @@ const SidebarLink = memo(function SidebarLink({ item, collapsed }: { item: NavIt
         <Icon className="h-6 w-6 shrink-0" />
         <span
           aria-hidden={collapsed}
-          className={`overflow-hidden whitespace-nowrap font-inter text-base font-semibold leading-6 text-ink transition-[max-width,opacity,margin] duration-300 ease-in-out motion-reduce:transition-none ${
-            collapsed ? 'ml-0 max-w-0 opacity-0' : 'ml-2.5 max-w-[200px] opacity-100'
-          }`}
+          className={`overflow-hidden whitespace-nowrap font-inter text-base font-semibold leading-6 text-ink transition-[max-width,opacity,margin] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? 'ml-0 max-w-0 opacity-0' : 'ml-2.5 max-w-[200px] opacity-100'
+            }`}
         >
           {item.label}
         </span>
+      </NavLink>
+    </li>
+  );
+});
+
+/** Dropdown row used by the three-dots menu on < lg viewports. */
+const MenuLink = memo(function MenuLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
+  const Icon = item.icon;
+  return (
+    <li className="w-full">
+      <NavLink
+        to={item.to}
+        onClick={onNavigate}
+        className={({ isActive }) =>
+          `flex h-10 w-full items-center gap-2.5 rounded-lg p-1.5 text-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink/30 ${isActive ? 'bg-ink/10' : 'hover:bg-grey-50'
+          }`
+        }
+      >
+        <Icon className="h-6 w-6 shrink-0" />
+        <span className="whitespace-nowrap font-inter text-base leading-6 text-ink">{item.label}</span>
       </NavLink>
     </li>
   );
@@ -254,7 +282,7 @@ export default function Sidebar() {
     return [dashboard, ...ADMIN_NAV_ITEMS, ...rest];
   }, [role]);
 
-  /** Internal view: expanded (labels) vs. collapsed (icon rail). Persisted. */
+  /** Desktop view: expanded (labels) vs. collapsed (icon rail). Persisted. */
   const [collapsed, setCollapsed] = useState<boolean>(() => {
     try {
       return localStorage.getItem(STORAGE_KEY) === '1';
@@ -262,17 +290,77 @@ export default function Sidebar() {
       return false;
     }
   });
-  /** Whole-sidebar visibility on < lg viewports (off-canvas drawer). Not persisted. */
-  const [open, setOpen] = useState(false);
+  /** Three-dots dropdown on < lg viewports. Not persisted. */
+  const [menuOpen, setMenuOpen] = useState(false);
+  const mobileMenuRef = useRef<HTMLElement | null>(null);
 
   const forcedHidden = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const routeHidden =
     HIDDEN_EXACT.includes(pathname) || HIDDEN_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
   const hidden = forcedHidden || routeHidden;
 
-  const visible = isDesktop || open;
-  const drawerOpen = !isDesktop && open && !hidden;
+  const dropdownOpen = !isDesktop && menuOpen && !hidden;
   const width = collapsed ? COLLAPSED_WIDTH : SIDEBAR_WIDTH;
+
+  useLayoutEffect(() => {
+
+    if (hidden) true;
+
+    const element = mobileMenuRef.current;
+
+    if (!element) return;
+
+    gsap.set(element, {
+      autoAlpha: 0,
+      y: -16,
+    })
+
+    return () => {
+      gsap.killTweensOf(element);
+    }
+  }, [hidden])
+
+  useEffect(() => {
+    const element = mobileMenuRef.current;
+
+    if (!element) return;
+
+    gsap.killTweensOf(element);
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      gsap.set(element, {
+        autoAlpha: dropdownOpen ? 1 : 0,
+        y: 0,
+      });
+      return
+    }
+
+    if (dropdownOpen) {
+      gsap.fromTo(element, {
+        autoAlpha: 0,
+        y: -156
+      }, {
+        autoAlpha: 1,
+        y: 0,
+        duration: 0.8,
+        ease: 'power2.out',
+        overwrite: 'auto'
+      });
+    } else {
+      gsap.to(element, {
+        autoAlpha: 0,
+        y: -156,
+        duration: 0.35,
+        ease: 'power2.in',
+        overwrite: 'auto'
+      })
+    }
+
+    return () => {
+      gsap.killTweensOf(element);
+    }
+
+  }, [dropdownOpen, hidden])
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((c) => {
@@ -286,35 +374,23 @@ export default function Sidebar() {
     });
   }, []);
 
-  const toggleOpen = useCallback(() => setOpen((o) => !o), []);
-  const closeDrawer = useCallback(() => setOpen(false), []);
+  const toggleMenu = useCallback(() => setMenuOpen((o) => !o), []);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
-  /** Bottom-right FAB: toggles the internal view; on small screens it also reveals the drawer. */
-  const onFabClick = useCallback(() => {
-    toggleCollapsed();
-    if (!isDesktop) setOpen(true);
-  }, [isDesktop, toggleCollapsed]);
+  // Close the dropdown on navigation or when switching to desktop.
+  useLayoutEffect(() => {
+    setMenuOpen(false);
+  }, [pathname, isDesktop]);
 
-  // Close the drawer on navigation.
+  // Dropdown a11y: Escape to close.
   useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
-
-  // Drawer a11y: Escape to close + lock background scroll.
-  useEffect(() => {
-    if (!drawerOpen) return;
+    if (!dropdownOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') setMenuOpen(false);
     };
-    const root = document.documentElement;
-    const prevOverflow = root.style.overflow;
-    root.style.overflow = 'hidden';
     window.addEventListener('keydown', onKeyDown);
-    return () => {
-      root.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', onKeyDown);
-    };
-  }, [drawerOpen]);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [dropdownOpen]);
 
   // Reserve space for the sidebar (left, desktop) or the top bar (top, mobile/tablet).
   useLayoutEffect(() => {
@@ -342,61 +418,72 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Top toggle bar — shows/hides the entire sidebar on < lg */}
+      {/* Top bar (< lg): logo · status · three-dots menu */}
       <header
-        className="fixed inset-x-0 top-0 z-30 flex items-center gap-2 border-b border-grey-50 bg-surface px-3 lg:hidden"
+        className="fixed inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-grey-50 bg-surface px-3 lg:hidden"
         style={{ height: TOPBAR_HEIGHT }}
       >
-        <button
-          type="button"
-          onClick={toggleOpen}
-          aria-label={open ? 'Close sidebar' : 'Open sidebar'}
-          aria-expanded={open}
-          aria-controls={SIDEBAR_ID}
-          className={ICON_BUTTON}
-        >
-          {open ? <CloseIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
-        </button>
         <Link
           to="/dashboard"
           aria-label="Home"
-          className="flex h-10 items-center rounded-md p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+          className="flex h-10 w-fit items-center justify-self-start rounded-md p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
         >
           <Logo />
         </Link>
+
+        <div className="flex items-center gap-1.5 font-inter text-sm font-medium leading-5 text-[#2563EB]">
+          <span>Active</span>
+          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleMenu}
+          aria-label={menuOpen ? 'Close menu' : 'More options'}
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          aria-controls={MENU_ID}
+          className={`${ICON_BUTTON.replace('rounded-md', 'rounded-full')} justify-self-end ${menuOpen ? 'bg-grey-50' : ''}`}
+        >
+          <MoreIcon className="h-6 w-6" />
+        </button>
       </header>
 
-      {/* Backdrop (< lg only) */}
-      <div
-        aria-hidden="true"
-        onClick={closeDrawer}
-        className={`fixed inset-0 z-40 bg-ink/40 transition-opacity duration-300 ease-in-out motion-reduce:transition-none lg:hidden ${
-          drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-      />
+      {/* Click-away layer (< lg only) */}
+      {dropdownOpen && <div aria-hidden="true" onClick={closeMenu} className="fixed inset-0 z-40 lg:hidden" />}
 
-      {/* Sidebar */}
+      {/* Three-dots dropdown (< lg only) */}
+      <nav
+        ref={mobileMenuRef}
+        id={MENU_ID}
+        aria-label="Main"
+        aria-hidden={!dropdownOpen}
+        style={{ top: TOPBAR_HEIGHT + 10, right: 'max(0.75rem, env(safe-area-inset-right))', }}
+        className={`fixed z-50 invisible w-[220px] max-w-[calc(100vw-1.5rem)] origin-top-right rounded-xl border border-grey-50 bg-surface p-2 shadow-xl lg:hidden ${dropdownOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}>
+        <ul className="flex w-full flex-col items-start gap-1">
+          {navItems.map((item) => (
+            <MenuLink key={item.to} item={item} onNavigate={closeMenu} />
+          ))}
+        </ul>
+      </nav>
+
+      {/* Docked sidebar (lg+ only) */}
       <aside
         id={SIDEBAR_ID}
-        aria-hidden={!visible}
-        style={{ width: `min(${width}px, 85vw)`, height: '100dvh' }}
-        className={`fixed left-0 top-0 z-50 h-screen overflow-y-auto overflow-x-hidden overscroll-contain border-r border-grey-50 bg-surface px-4 py-8 transition-[width,transform,visibility] duration-300 ease-in-out motion-reduce:transition-none ${
-          visible ? 'visible translate-x-0' : 'invisible -translate-x-full'
-        } ${drawerOpen ? 'shadow-xl' : ''} lg:visible lg:translate-x-0 lg:shadow-none`}
+        style={{ width: `${width}px`, height: '100dvh' }}
+        className="fixed left-0 top-0 z-50 hidden h-screen overflow-y-auto overflow-x-hidden overscroll-contain border-r border-grey-50 bg-surface px-4 py-8 transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:block"
       >
         <div className="flex w-full flex-col items-start gap-9">
           <div
-            className={`flex items-center justify-between transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${
-              collapsed ? 'w-10' : 'w-full'
-            }`}
+            className={`flex items-center justify-between transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? 'w-10' : 'w-full'
+              }`}
           >
             <Link
               to="/dashboard"
               aria-label="Home"
               tabIndex={collapsed ? -1 : 0}
-              className={`flex h-10 items-center justify-center overflow-hidden rounded-md transition-[width,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
-                collapsed ? 'pointer-events-none w-0 p-0 opacity-0' : 'w-[39px] p-1.5 opacity-100'
-              }`}
+              className={`flex h-10 items-center justify-center overflow-hidden rounded-md transition-[width,opacity] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? 'pointer-events-none w-0 p-0 opacity-0' : 'w-[39px] p-1.5 opacity-100'
+                }`}
             >
               <Logo />
             </Link>
@@ -409,9 +496,8 @@ export default function Sidebar() {
               className={ICON_BUTTON}
             >
               <CollapseIcon
-                className={`h-6 w-6 transition-transform duration-300 motion-reduce:transition-none ${
-                  collapsed ? 'rotate-180' : ''
-                }`}
+                className={`h-6 w-6 transition-transform duration-300 motion-reduce:transition-none ${collapsed ? 'rotate-180' : ''
+                  }`}
               />
             </button>
           </div>
@@ -426,10 +512,10 @@ export default function Sidebar() {
         </div>
       </aside>
 
-      {/* Bottom-right drawer button — toggles the internal sidebar view */}
+      {/* Bottom-right drawer button (lg+ only) — toggles the collapsed rail */}
       <button
         type="button"
-        onClick={onFabClick}
+        onClick={toggleCollapsed}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         aria-controls={SIDEBAR_ID}
         aria-pressed={!collapsed}
@@ -437,7 +523,7 @@ export default function Sidebar() {
           right: 'max(1rem, env(safe-area-inset-right))',
           bottom: 'max(1rem, env(safe-area-inset-bottom))',
         }}
-        className="fixed z-[60] flex h-12 w-12 items-center justify-center rounded-full border border-grey-50 bg-surface text-ink shadow-lg outline-none transition-[transform,background-color] duration-200 hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30 active:scale-95 motion-reduce:transition-none"
+        className="fixed z-[60] hidden h-12 w-12 items-center justify-center rounded-full border border-grey-50 bg-surface text-ink shadow-lg outline-none transition-[transform,background-color] duration-200 hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30 active:scale-95 motion-reduce:transition-none lg:flex"
       >
         <DrawerIcon className="h-6 w-6" />
       </button>

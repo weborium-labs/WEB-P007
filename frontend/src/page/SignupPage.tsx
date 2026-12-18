@@ -16,6 +16,7 @@ import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { validateUsername } from '../lib/username';
 import { resendOtp, signup, verifyOtp as verifyOtpRequest } from '../services/auth.service';
 import { useAuthStore } from '../store/auth.store';
+import { useToast } from '../context/ToastContext';
 
 type UserRole = 'Intern' | 'Group_manager' | 'HR';
 
@@ -540,12 +541,12 @@ export default function Signup({
 }: SignupPageProps) {
   useDocumentTitle('Sign Up');
   const navigate = useNavigate();
+  const { addToast } = useToast();
 
   const setAuth = useAuthStore((s) => s.setAuth);
 
   const [values, setValues] = useState<SignupValues>(INITIAL_VALUES);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
@@ -563,7 +564,6 @@ export default function Signup({
   const updateValue = useCallback(<K extends keyof SignupValues>(key: K, value: SignupValues[K]) => {
     setValues((current) => ({ ...current, [key]: value }));
     setFieldErrors((current) => ({ ...current, [key]: undefined }));
-    setFormError('');
   }, []);
 
   const verifyOtp = useCallback(
@@ -658,7 +658,6 @@ export default function Signup({
 
   const handleSignup = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setFormError('');
 
     const errors = validateSignup(values);
     setFieldErrors(errors);
@@ -690,7 +689,7 @@ export default function Signup({
       setOtpMessage('');
       setIsOtpOpen(true);
     } catch (error) {
-      setFormError(getErrorDetails(error).message);
+      addToast(getErrorDetails(error).message, 'error', 5000, 'Sign-up failed');
     } finally {
       signupRequestInFlight.current = false;
       setIsSubmitting(false);
@@ -698,8 +697,6 @@ export default function Signup({
   };
 
   const handleGoogleSignIn = async () => {
-    setFormError('');
-
     if (googleRequestInFlight.current) return;
     googleRequestInFlight.current = true;
     setIsGoogleLoading(true);
@@ -712,7 +709,7 @@ export default function Signup({
       // accounts sign in directly regardless of any role.
       window.location.href = baseUri;
     } catch (error) {
-      setFormError(getErrorDetails(error).message);
+      addToast(getErrorDetails(error).message, 'error', 5000, 'Sign-in failed');
     } finally {
       googleRequestInFlight.current = false;
       setIsGoogleLoading(false);
@@ -814,11 +811,6 @@ export default function Signup({
                   error={fieldErrors.role}
                 />
               </div>
-              {formError ? (
-                <p role="alert" className="mx-auto mt-3 max-w-[440px] text-left text-[13px] text-bad">
-                  {formError}
-                </p>
-              ) : null}
               <div className="mx-auto mt-8 flex w-full max-w-[538px] flex-col items-stretch gap-2.5 sm:mt-10 sm:flex-row sm:items-center sm:gap-4 lg:mt-12">
                 <Button
                   type="submit"

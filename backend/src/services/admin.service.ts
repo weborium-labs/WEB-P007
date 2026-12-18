@@ -13,6 +13,7 @@ import type { ListUsersQuery, UpdateUserInput } from '../validators/admin.valida
 import { ApiError } from '../utils/ApiError.js';
 import { prisma } from '../lib/prisma.js';
 import { recordAudit } from './audit.service.js';
+import { closeUserNotificationStreams } from './notification-stream.service.js';
 
 /**
  * Admin user-management services (`/admin`).
@@ -614,6 +615,10 @@ export const updateUser = async (actor: Actor, userId: string, input: UpdateUser
 
     return row;
   });
+
+  if (target.activeStatus && !nextActive) {
+    closeUserNotificationStreams(userId);
+  }
 
   return toListItem(updated);
 };

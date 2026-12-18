@@ -8,6 +8,7 @@ import EmptyState from './ui/EmptyState';
 import { MonitorIcon, PhoneIcon } from './ui/icons';
 import type { ApiClientError } from '../api/apiClient';
 import { useAuthStore } from '../store/auth.store';
+import { useToast } from '../context/ToastContext';
 import {
   getSessions,
   logoutAllDevices,
@@ -57,16 +58,13 @@ const isHandheld = (session: ActiveSession): boolean =>
 export default function ActiveSessions() {
   const navigate = useNavigate();
   const clearAuth = useAuthStore((s) => s.clearAuth);
+  const { addToast } = useToast();
 
   // `null` = still loading; `[]` = genuinely empty.
   const [sessions, setSessions] = useState<ActiveSession[] | null>(null);
   const [loadError, setLoadError] = useState('');
   // Bumped by "Try again" to re-run the load effect.
   const [reloadKey, setReloadKey] = useState(0);
-
-  // Inline feedback (no toast system in IMS — banners are the house pattern).
-  const [notice, setNotice] = useState('');
-  const [actionError, setActionError] = useState('');
 
   const [confirmTarget, setConfirmTarget] = useState<ConfirmTarget>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
@@ -105,9 +103,6 @@ export default function ActiveSessions() {
     };
   }, [reloadKey]);
 
-  const dismissNotice = () => setNotice('');
-  const dismissActionError = () => setActionError('');
-
   const closeConfirm = () => {
     if (revokingId || isLoggingOutAll) return;
     setConfirmTarget(null);
@@ -115,9 +110,6 @@ export default function ActiveSessions() {
 
   const handleConfirm = async () => {
     if (!confirmTarget) return;
-
-    setActionError('');
-    setNotice('');
 
     if (confirmTarget.kind === 'all') {
       if (logoutAllInFlight.current) return;
@@ -132,7 +124,12 @@ export default function ActiveSessions() {
         clearAuth();
         navigate('/auth/login', { replace: true });
       } catch (err) {
-        setActionError((err as ApiClientError).message || 'Could not log out all devices. Please try again.');
+        addToast(
+          (err as ApiClientError).message || 'Could not log out all devices. Please try again.',
+          'error',
+          5000,
+          'Logout failed',
+        );
         setConfirmTarget(null);
       } finally {
         setIsLoggingOutAll(false);
@@ -161,10 +158,15 @@ export default function ActiveSessions() {
 
       // Another device: stay signed in here and drop the row from the list.
       setSessions((list) => (list ?? []).filter((item) => item.id !== session.id));
-      setNotice('That device has been logged out.');
+      addToast('That device has been logged out.', 'success', undefined, 'Device logged out');
       setConfirmTarget(null);
     } catch (err) {
-      setActionError((err as ApiClientError).message || 'Could not log out that device. Please try again.');
+      addToast(
+        (err as ApiClientError).message || 'Could not log out that device. Please try again.',
+        'error',
+        5000,
+        'Logout failed',
+      );
       setConfirmTarget(null);
     } finally {
       setRevokingId(null);
@@ -205,40 +207,6 @@ export default function ActiveSessions() {
           Log out all devices
         </Button>
       </div>
-
-      {actionError ? (
-        <div
-          role="alert"
-          className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-bad-line-2 bg-bad-soft px-4 py-3"
-        >
-          <p className="text-sm font-medium text-bad-strong">{actionError}</p>
-          <button
-            type="button"
-            onClick={dismissActionError}
-            aria-label="Dismiss"
-            className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-bad-strong hover:bg-bad-soft-2"
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
-
-      {notice ? (
-        <div
-          role="status"
-          className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-ok-line bg-ok-soft px-4 py-3"
-        >
-          <p className="text-sm font-medium text-ok">{notice}</p>
-          <button
-            type="button"
-            onClick={dismissNotice}
-            aria-label="Dismiss"
-            className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ok hover:bg-ok-soft-2"
-          >
-            Dismiss
-          </button>
-        </div>
-      ) : null}
 
       {loadError ? (
         <div className="mt-4 flex flex-col items-center gap-3 rounded-lg border border-line-soft px-4 py-8 text-center">

@@ -29,6 +29,7 @@ import type {
 import { formatDateTime, formatNumber, formatPercent, formatRatio } from '../../lib/format';
 import { getUserStats, updateUser } from '../../services/admin.service';
 import { useAuthStore } from '../../store/auth.store';
+import { useToast } from '../../context/ToastContext';
 import type { ApiClientError } from '../../api/apiClient';
 
 /** Hero tiles reuse the dashboard's oversized `OverviewCard`. */
@@ -92,6 +93,7 @@ export default function UserDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const currentUserId = useAuthStore((s) => s.user?.id);
+  const { addToast } = useToast();
 
   const [stats, setStats] = useState<AdminUserStats | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -125,19 +127,17 @@ export default function UserDetailPage() {
   }, [userId, reloadKey]);
 
   const [isUpdating, setIsUpdating] = useState(false);
-  const [mutationError, setMutationError] = useState<ApiClientError | null>(null);
 
   const handleUpdate = async (payload: UpdateUserPayload) => {
     if (isUpdating) return;
     setIsUpdating(true);
-    setMutationError(null);
 
     try {
       await updateUser(userId, payload);
       // Stats, role badge and activation state all change — reload them.
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setMutationError(err as ApiClientError);
+      addToast((err as ApiClientError).message || 'Something went wrong.', 'error', 5000, 'Update failed');
     } finally {
       setIsUpdating(false);
     }
@@ -208,18 +208,6 @@ export default function UserDetailPage() {
           </Button>
         }
       />
-
-      {mutationError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-bad-line bg-bad-soft px-4 py-3"
-        >
-          <p className="text-sm leading-5 text-bad-strong">{mutationError.message || 'Something went wrong.'}</p>
-          <Button variant="ghost" size="sm" onClick={() => setMutationError(null)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
 
       <UserProfileCard
         stats={stats}

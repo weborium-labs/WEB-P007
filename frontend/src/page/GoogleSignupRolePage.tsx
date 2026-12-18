@@ -4,6 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import Button from '../component/Button';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { googleSignup } from '../services/auth.service';
+import { useToast } from '../context/ToastContext';
 import { RoleSelect, type UserRole } from './SignupPage';
 
 /**
@@ -22,12 +23,12 @@ import { RoleSelect, type UserRole } from './SignupPage';
 export default function GoogleSignupRolePage() {
   useDocumentTitle('Choose your role');
   const navigate = useNavigate();
+  const { addToast } = useToast();
   const [searchParams] = useSearchParams();
   const pending = searchParams.get('pending');
 
   const [role, setRole] = useState<UserRole | ''>('');
   const [roleError, setRoleError] = useState('');
-  const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Single-use guard against duplicate submissions (React Strict Mode
@@ -42,7 +43,6 @@ export default function GoogleSignupRolePage() {
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
-    setFormError('');
 
     if (!pending) return;
 
@@ -66,8 +66,11 @@ export default function GoogleSignupRolePage() {
         });
       } catch (error) {
         submittingRef.current = false;
-        setFormError(
+        addToast(
           error instanceof Error ? error.message : "We couldn't create your account. Please try again.",
+          'error',
+          5000,
+          'Sign-up failed',
         );
       } finally {
         setIsSubmitting(false);
@@ -78,7 +81,7 @@ export default function GoogleSignupRolePage() {
   };
 
   // Redirecting to Log In (no/expired token).
-  if (!pending && !formError) {
+  if (!pending) {
     return null;
   }
 
@@ -110,12 +113,6 @@ export default function GoogleSignupRolePage() {
             }}
             error={roleError}
           />
-
-          {formError ? (
-            <p role="alert" className="mt-3 text-left text-[13px] text-bad">
-              {formError}
-            </p>
-          ) : null}
 
           <div className="mt-6">
             <Button type="submit" fullWidth loading={isSubmitting} loadingLabel="Creating your account…">
