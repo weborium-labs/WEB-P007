@@ -8,6 +8,7 @@ import type {
     ListNotificationsQuery,
     UpdateNotificationInput,
 } from '../validators/notification.validator.js';
+import { publishNotificationEvent } from './notification-stream.service.js';
 
 /**
  * Create a notification for an existing user.
@@ -31,7 +32,7 @@ export const createNotification = async (
         throw new ApiError(404, 'Notification recipient not found.');
     }
 
-    return prisma.notification.create({
+    const notification = await prisma.notification.create({
         data: {
             userId: recipient.id,
             title: input.title,
@@ -48,6 +49,15 @@ export const createNotification = async (
             createdAt: true,
         },
     });
+
+    const { userId, ...streamData } = notification;
+
+    publishNotificationEvent(userId, {
+        event: 'notification.created',
+        data: streamData,
+    });
+
+    return notification;
 };
 
 /**
@@ -155,7 +165,14 @@ export const updateNotification = async (
         throw new ApiError(404, 'Notification not found.');
     }
 
-    return getNotification(userId, notificationId);
+    const notification = await getNotification(userId, notificationId);
+
+    publishNotificationEvent(userId, {
+        event: 'notification.updated',
+        data: notification,
+    });
+
+    return notification;
 };
 
 /**
@@ -175,6 +192,13 @@ export const deleteNotification = async (
     if (result.count === 0) {
         throw new ApiError(404, 'Notification not found.');
     }
+
+    publishNotificationEvent(userId, {
+        event: 'notification.deleted',
+        data: {
+            notificationId,
+        },
+    });
 
     return {
         id: notificationId,

@@ -5,6 +5,7 @@ import {
     deleteNotification,
     getNotification,
     listNotifications,
+    streamNotifications,
     updateNotification,
 } from '../controllers/notification.controller.js';
 
@@ -25,12 +26,16 @@ const router: Router = Router();
 
 router.use(authenticate);
 
+
 // List the authenticated user's notifications.
 router.get(
     '/',
     validate({ query: listNotificationsQuerySchema }),
     listNotifications,
 );
+
+// Open an authenticated SSE connection.
+router.get('/stream', streamNotifications);
 
 // Create a notification. Restricted to privileged roles.
 router.post(

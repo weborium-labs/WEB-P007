@@ -8,6 +8,10 @@ import type { User, UserSession } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { ApiError } from '../utils/ApiError.js';
 import { decryptAccessToken, encryptAccessToken } from '../utils/token-encryption.js';
+import {
+  closeSessionNotificationStreams,
+  closeUserNotificationStreams,
+} from './notification-stream.service.js';
 
 /**
  * Per-device session lifecycle: creation on every login, reload-time access
@@ -164,11 +168,21 @@ const signAccessToken = (user: User, sessionId: string): string =>
     },
   );
 
+/**
+ * Every refresh token carries a random `jti` so two tokens minted for the
+ * same session are never byte-identical — without it, a rotation inside the
+ * same second would reproduce the presented token, leaving the persisted
+ * hash unchanged and collapsing rotation/grace/reuse detection.
+ */
 const signRefreshToken = (user: User, sessionId: string): string =>
-  jwt.sign({ userId: user.id, sessionId, tokenVersion: user.tokenVersion }, refreshTokenSecret, {
-    algorithm: 'HS256',
-    expiresIn: env.REFRESH_TOKEN_EXPIRES_IN as jwt.SignOptions['expiresIn'],
-  });
+  jwt.sign(
+    { userId: user.id, sessionId, tokenVersion: user.tokenVersion, jti: randomUUID() },
+    refreshTokenSecret,
+    {
+      algorithm: 'HS256',
+      expiresIn: env.REFRESH_TOKEN_EXPIRES_IN as jwt.SignOptions['expiresIn'],
+    },
+  );
 
 interface SessionClaims {
   userId: string;
@@ -495,6 +509,8 @@ export const refreshSessionTokens = async (presentedToken: string): Promise<Refr
     data: { revokedAt: new Date(), accessTokenEncrypted: null, accessTokenExpiresAt: null },
   });
 
+  closeSessionNotificationStreams(claims.userId, claims.sessionId);
+
   throw new ApiError(401, 'Invalid or expired refresh token.');
 };
 
@@ -546,6 +562,10 @@ export const revokeCurrentSession = async (
     data: revokedPatch,
   });
 
+  if (result.count > 0) {
+    closeSessionNotificationStreams(userId, sessionId);
+  }
+
   return result.count > 0;
 };
 
@@ -565,6 +585,7 @@ export const revokeAllSessions = async (userId: string): Promise<void> => {
       data: revokedPatch,
     }),
   ]);
+  closeUserNotificationStreams(userId);
 };
 
 /* -------------------------------------------------------------------------- */
@@ -643,6 +664,10 @@ export const revokeOwnedSession = async (
     where: { id: sessionId, userId, revokedAt: null },
     data: revokedPatch,
   });
+
+  if (result.count > 0) {
+    closeSessionNotificationStreams(userId, sessionId);
+  }
 
   return { session, wasAlreadyRevoked: result.count === 0 };
 };

@@ -42,8 +42,8 @@ const InternDashBoard = () => {
   };
 
   return (
-    <main className="@container flex min-h-screen flex-col bg-grey-25 pb-8 pl-10 pr-[34px] pt-8 font-inter">
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
+    <main className="@container flex min-h-screen flex-col bg-grey-25 px-4 pb-8 pt-8 font-inter md:px-10">
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4 md:ml-[10px]">
         <Salutation name={INTERN_NAME} />
         <TopBar
           options={INTERNSHIP_OPTIONS}

@@ -7,6 +7,7 @@ import GoogleIcon from '../assets/GoogleIcon.svg';
 import { apiClient, type ApiClientError } from '../api/apiClient';
 import { normalizeUsername, validateUsername } from '../lib/username';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useToast } from '../context/ToastContext';
 import {
   changePassword,
   getProfile,
@@ -83,6 +84,7 @@ interface FieldState {
 
 export default function ProfilePage() {
   useDocumentTitle('Your Profile');
+  const { addToast } = useToast();
 
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -94,7 +96,6 @@ export default function ProfilePage() {
   const [isChangingPassword, setIsChangingPassword] = useState(false);
   const [isSettingUpPassword, setIsSettingUpPassword] = useState(false);
   const [isLinkingGoogle, setIsLinkingGoogle] = useState(false);
-  const [linkError, setLinkError] = useState('');
 
   // First load starts with `isLoading === true`; `reloadKey` lets "Try again"
   // re-run the same effect.
@@ -130,31 +131,36 @@ export default function ProfilePage() {
   };
 
   // Link-flow result returned by the OAuth callback (?link=success or
-  // ?link_error=<safe code>). Consumed once, then scrubbed from the URL.
+  // ?link_error=<safe code>). Consumed once as a toast, then scrubbed from
+  // the URL so a refresh never replays it.
   const [searchParams, setSearchParams] = useSearchParams();
   const linkStatus = searchParams.get('link');
   const linkErrorCode = searchParams.get('link_error');
 
-  const dismissLinkStatus = () => {
+  useEffect(() => {
+    if (linkStatus === 'success') {
+      addToast('Google account linked successfully. You can now sign in with Google.', 'success', undefined, 'Google linked');
+    } else if (linkErrorCode) {
+      addToast(LINK_ERROR_COPY[linkErrorCode] ?? LINK_ERROR_COPY.oauth_failed, 'error', 5000, 'Link failed');
+    } else {
+      return;
+    }
+
     const next = new URLSearchParams(searchParams);
     next.delete('link');
     next.delete('link_error');
     setSearchParams(next, { replace: true });
-  };
+  }, [linkStatus, linkErrorCode, searchParams, setSearchParams, addToast]);
 
   // Local edits only; `null` means "show the server values". Deriving from
   // this instead of syncing via an effect avoids a render cascade.
   const [fields, setFields] = useState<FieldState | null>(null);
-  const [saveMessage, setSaveMessage] = useState('');
-  const [saveError, setSaveError] = useState('');
 
   // Username editor: an explicit read → edit → save flow. The draft lives in
   // local state only — no request (and no availability check) while typing.
   const [isEditingUsername, setIsEditingUsername] = useState(false);
   const [usernameDraft, setUsernameDraft] = useState('');
   const [usernameError, setUsernameError] = useState('');
-  // Inline confirmation shown under the field after a successful save.
-  const [usernameNotice, setUsernameNotice] = useState('');
   const usernameInputRef = useRef<HTMLInputElement>(null);
   // Synchronous double-submit guard for the username Save action.
   const usernameSaveRef = useRef(false);
@@ -170,8 +176,6 @@ export default function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwMessage, setPwMessage] = useState('');
-  const [pwError, setPwError] = useState('');
 
   // Set email & password modal (Google-linked accounts without a local
   // password). Fields are local-only; nothing leaves the browser until submit.
@@ -180,8 +184,6 @@ export default function ProfilePage() {
   const [setupPassword, setSetupPassword] = useState('');
   const [setupConfirm, setSetupConfirm] = useState('');
   const [setupError, setSetupError] = useState('');
-  // Confirmation shown in the card after the modal closes successfully.
-  const [setupNotice, setSetupNotice] = useState('');
   const setupEmailRef = useRef<HTMLInputElement>(null);
 
   // Move focus into the first field when the modal opens — the same DOM sync
@@ -203,8 +205,6 @@ export default function ProfilePage() {
 
   const handleSaveDetails = async (e: FormEvent) => {
     e.preventDefault();
-    setSaveMessage('');
-    setSaveError('');
 
     if (isSavingDetails) return;
     setIsSavingDetails(true);
@@ -219,9 +219,14 @@ export default function ProfilePage() {
       syncAuthUser(updated);
       // Reset local edits so the fresh server values become visible.
       setFields(null);
-      setSaveMessage('Profile updated successfully.');
+      addToast('Profile updated successfully.', 'success', undefined, 'Profile saved');
     } catch (err) {
-      setSaveError((err as { message?: string })?.message || 'Could not save your changes. Please try again.');
+      addToast(
+        (err as { message?: string })?.message || 'Could not save your changes. Please try again.',
+        'error',
+        5000,
+        'Save failed',
+      );
     } finally {
       setIsSavingDetails(false);
     }
@@ -229,8 +234,6 @@ export default function ProfilePage() {
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
-    setPwMessage('');
-    setPwError('');
 
     if (isChangingPassword) return;
     setIsChangingPassword(true);
@@ -244,9 +247,14 @@ export default function ProfilePage() {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      setPwMessage('Password changed successfully.');
+      addToast('Password changed successfully.', 'success', undefined, 'Password changed');
     } catch (err) {
-      setPwError((err as { message?: string })?.message || 'Could not change your password. Please try again.');
+      addToast(
+        (err as { message?: string })?.message || 'Could not change your password. Please try again.',
+        'error',
+        5000,
+        'Password not changed',
+      );
     } finally {
       setIsChangingPassword(false);
     }
@@ -261,7 +269,6 @@ export default function ProfilePage() {
     setSetupPassword('');
     setSetupConfirm('');
     setSetupError('');
-    setSetupNotice('');
     setIsSetupOpen(true);
   };
 
@@ -297,7 +304,12 @@ export default function ProfilePage() {
       setIsSetupOpen(false);
       setSetupPassword('');
       setSetupConfirm('');
-      setSetupNotice('Password set. You can now sign in with email & password or Google.');
+      addToast(
+        'Password set. You can now sign in with email & password or Google.',
+        'success',
+        undefined,
+        'Password set',
+      );
     } catch (err) {
       setSetupError((err as { message?: string })?.message || 'Could not set your password. Please try again.');
     } finally {
@@ -306,8 +318,6 @@ export default function ProfilePage() {
   };
 
   const handleLinkGoogle = async () => {
-    setLinkError('');
-
     if (isLinkingGoogle) return;
     setIsLinkingGoogle(true);
 
@@ -323,7 +333,12 @@ export default function ProfilePage() {
       // returns to /profile with a `?link=` / `?link_error=<safe code>` flag.
       window.location.href = `${base}/auth/google?state=${encodeURIComponent(state)}`;
     } catch (err) {
-      setLinkError((err as { message?: string })?.message || 'Could not start linking. Please try again.');
+      addToast(
+        (err as { message?: string })?.message || 'Could not start linking. Please try again.',
+        'error',
+        5000,
+        'Link failed',
+      );
       setIsLinkingGoogle(false);
     }
   };
@@ -376,7 +391,6 @@ export default function ProfilePage() {
   const startUsernameEdit = () => {
     setUsernameDraft(profile.username);
     setUsernameError('');
-    setUsernameNotice('');
     setIsEditingUsername(true);
   };
 
@@ -384,7 +398,6 @@ export default function ProfilePage() {
     // Discard the draft and fall back to the last server-confirmed value.
     setUsernameDraft(profile.username);
     setUsernameError('');
-    setUsernameNotice('');
     setIsEditingUsername(false);
   };
 
@@ -392,7 +405,6 @@ export default function ProfilePage() {
     setUsernameDraft(value);
     // A stale conflict no longer applies once the user types a new value.
     setUsernameError('');
-    setUsernameNotice('');
   };
 
   const saveUsername = async () => {
@@ -412,14 +424,12 @@ export default function ProfilePage() {
     if (normalized === profile.username) {
       setUsernameDraft(normalized);
       setUsernameError('');
-      setUsernameNotice('');
       setIsEditingUsername(false);
       return;
     }
 
     setIsSavingUsername(true);
     usernameSaveRef.current = true;
-    setUsernameNotice('');
     try {
       // The response is the updated profile — mirror it into local state
       // and the auth store, so nothing needs a follow-up GET or a refresh.
@@ -429,7 +439,7 @@ export default function ProfilePage() {
       setUsernameDraft(updated.username);
       setUsernameError('');
       setIsEditingUsername(false);
-      setUsernameNotice(USERNAME_UPDATED_MESSAGE);
+      addToast(USERNAME_UPDATED_MESSAGE, 'success', undefined, 'Username updated');
     } catch (err) {
       const apiError = err as Partial<ApiClientError>;
 
@@ -480,43 +490,6 @@ export default function ProfilePage() {
             Back to Dashboard
           </Link>
         </header>
-
-        {/* Link-flow result (from the OAuth callback redirect) */}
-        {linkStatus === 'success' ? (
-          <div
-            role="status"
-            className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-ok-line bg-ok-soft px-4 py-3"
-          >
-            <p className="text-sm font-medium text-ok">
-              Google account linked successfully. You can now sign in with Google.
-            </p>
-            <button
-              type="button"
-              onClick={dismissLinkStatus}
-              aria-label="Dismiss"
-              className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-ok hover:bg-ok-soft-2"
-            >
-              Dismiss
-            </button>
-          </div>
-        ) : linkErrorCode ? (
-          <div
-            role="alert"
-            className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-bad-line-2 bg-bad-soft px-4 py-3"
-          >
-            <p className="text-sm font-medium text-bad-strong">
-              {LINK_ERROR_COPY[linkErrorCode] ?? LINK_ERROR_COPY.oauth_failed}
-            </p>
-            <button
-              type="button"
-              onClick={dismissLinkStatus}
-              aria-label="Dismiss"
-              className="shrink-0 rounded-lg px-2 py-1 text-xs font-semibold text-bad-strong hover:bg-bad-soft-2"
-            >
-              Dismiss
-            </button>
-          </div>
-        ) : null}
 
         {/* Identity summary */}
         <section className={`${cardClass} mt-7`}>
@@ -628,10 +601,6 @@ export default function ProfilePage() {
                   <p id="profile-username-error" role="alert" className="mt-1.5 text-sm text-bad">
                     {usernameFieldError}
                   </p>
-                ) : usernameNotice ? (
-                  <p role="status" className="mt-1.5 text-sm text-ok">
-                    {usernameNotice}
-                  </p>
                 ) : null}
               </div>
 
@@ -680,17 +649,6 @@ export default function ProfilePage() {
                 />
               </div>
 
-              {saveError ? (
-                <p role="alert" className="text-sm text-bad">
-                  {saveError}
-                </p>
-              ) : null}
-              {saveMessage ? (
-                <p role="status" className="text-sm text-ok">
-                  {saveMessage}
-                </p>
-              ) : null}
-
               <Button type="submit" loading={isSavingDetails} loadingLabel="Saving…">
                 Save changes
               </Button>
@@ -715,12 +673,6 @@ export default function ProfilePage() {
                       {profile.providers.password ? 'Enabled' : 'Not set'}
                     </span>
                   </div>
-
-                  {setupNotice ? (
-                    <p role="status" className="mt-2 text-xs text-ok">
-                      {setupNotice}
-                    </p>
-                  ) : null}
 
                   {/* Google-linked accounts have no local
                                         password yet — offer the setup flow
@@ -761,11 +713,6 @@ export default function ProfilePage() {
                       >
                         Link Google account
                       </Button>
-                      {linkError ? (
-                        <p role="alert" className="mt-2 text-xs text-bad">
-                          {linkError}
-                        </p>
-                      ) : null}
                     </div>
                   ) : null}
                 </li>
@@ -819,17 +766,6 @@ export default function ProfilePage() {
                       className={inputClass}
                     />
                   </div>
-
-                  {pwError ? (
-                    <p role="alert" className="text-sm text-bad">
-                      {pwError}
-                    </p>
-                  ) : null}
-                  {pwMessage ? (
-                    <p role="status" className="text-sm text-ok">
-                      {pwMessage}
-                    </p>
-                  ) : null}
 
                   <Button
                     type="submit"

@@ -20,6 +20,7 @@ import {
 } from '../../lib/admin.schemas';
 import { listUsers, updateUser } from '../../services/admin.service';
 import { useAuthStore } from '../../store/auth.store';
+import { useToast } from '../../context/ToastContext';
 import type { ApiClientError } from '../../api/apiClient';
 import type { AdminUserListItem } from '../../lib/admin.schemas';
 
@@ -51,6 +52,7 @@ const toSearchState = (params: URLSearchParams): SearchState => {
 export default function UsersPage() {
   useDocumentTitle('Users');
   const navigate = useNavigate();
+  const { addToast } = useToast();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUserId = useAuthStore((s) => s.user?.id);
   const state = useMemo(() => toSearchState(searchParams), [searchParams]);
@@ -137,19 +139,17 @@ export default function UsersPage() {
 
   // Row-level loading state for the single in-flight update.
   const [pendingUserId, setPendingUserId] = useState<string | null>(null);
-  const [mutationError, setMutationError] = useState<ApiClientError | null>(null);
 
   const handleUpdate = async (userId: string, payload: UpdateUserPayload) => {
     if (pendingUserId) return;
     setPendingUserId(userId);
-    setMutationError(null);
 
     try {
       await updateUser(userId, payload);
       // Rows, counts and sorting all depend on the write — reload the list.
       setReloadKey((key) => key + 1);
     } catch (err) {
-      setMutationError(err as ApiClientError);
+      addToast((err as ApiClientError).message || 'Something went wrong.', 'error', 5000, 'Update failed');
     } finally {
       setPendingUserId(null);
     }
@@ -198,18 +198,6 @@ export default function UsersPage() {
         resultLabel={resultLabel}
         isSearching={isFetching}
       />
-
-      {mutationError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-bad-line bg-bad-soft px-4 py-3"
-        >
-          <p className="text-sm leading-5 text-bad-strong">{mutationError.message || 'Something went wrong.'}</p>
-          <Button variant="ghost" size="sm" onClick={() => setMutationError(null)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
 
       <section className="overflow-hidden rounded-2xl border border-grey-50 bg-surface shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)]">
         {isLoading && !data ? (

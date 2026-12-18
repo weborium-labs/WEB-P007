@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ONBOARDING_DOCUMENTS } from '../../data/intern-dashboard.data';
+import { INTERN_NAME, INTERNSHIP_OPTIONS, ONBOARDING_DOCUMENTS } from '../../data/intern-dashboard.data';
 import { formatBatchDate, isValidBatchCode, normalizeBatchCode, startsInLabel } from '../../lib/onboarding';
 import {
   getApiErrorMessage,
@@ -20,6 +20,12 @@ import StepRow from './StepRow';
 import Button from '../Button';
 import { ArrowUpRightIcon } from 'lucide-react';
 import { useDocumentTitle } from '../../hooks/useDocumentTitle';
+import { useToast } from '../../context/ToastContext';
+import Salutation from '../intern-dashboard/Salutation';
+import TopBar from '../intern-dashboard/Topbar';
+import { useNavigate } from 'react-router-dom';
+import { logout } from '../../services/auth.service';
+import { useAuthStore } from '../../store/auth.store';
 
 const STATUS_TEXT: Record<string, string> = {
   ONGOING: 'Ongoing',
@@ -107,12 +113,17 @@ export default function OnboardingCard() {
   const [docsError, setDocsError] = useState<string | null>(null);
 
   const [isJoining, setIsJoining] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  // Visual "bad input" flag for the code field; the message itself is a toast.
+  const [codeInvalid, setCodeInvalid] = useState(false);
   // State updates are async — this ref blocks a duplicate join request in the same tick.
   const joinInFlight = useRef(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const clearAuth = useAuthStore((s) => s.clearAuth);
 
   const code = normalizeBatchCode(rawCode);
   const codeIsValid = isValidBatchCode(code);
+
+  const { addToast } = useToast();
 
   // Restore an existing assignment (e.g. page refresh, or already joined elsewhere).
   useEffect(() => {
@@ -171,28 +182,41 @@ export default function OnboardingCard() {
 
   const handleCodeChange = (value: string) => {
     setRawCode(value);
-    if (joinError) setJoinError(null);
+    if (codeInvalid) setCodeInvalid(false);
   };
 
   const handleJoin = async () => {
     if (joinInFlight.current || isJoining) return;
 
     if (!codeIsValid) {
-      setJoinError('Enter a valid batch code, e.g. IISPPR-73C5CDD7.');
+      setCodeInvalid(true);
+      addToast('Enter a valid batch code, e.g. IISPPR-73C5CDD7.', 'warning', undefined, 'Invalid batch code');
       return;
     }
 
     joinInFlight.current = true;
     setIsJoining(true);
-    setJoinError(null);
+    setCodeInvalid(false);
 
     try {
       await joinBatch(code);
       // Joining only returns the user; the access endpoint carries batch name, dates and status.
       try {
-        setAccess(await getInternAccess());
+        const nextAccess = await getInternAccess();
+        setAccess(nextAccess);
+        addToast(
+          nextAccess.batch ? `You've joined ${nextAccess.batch.name}.` : 'You joined the batch.',
+          'success',
+          undefined,
+          'Batch joined',
+        );
       } catch {
-        setJoinError('You joined the batch, but its details could not be loaded. Please refresh the page.');
+        addToast(
+          'You joined the batch, but its details could not be loaded. Please refresh the page.',
+          'error',
+          5000,
+          'Details unavailable',
+        );
       }
     } catch (error) {
       if (getApiErrorStatus(error) === 409) {
@@ -201,11 +225,11 @@ export default function OnboardingCard() {
           setAccess(await getInternAccess());
           return;
         } catch {
-          setJoinError('You already belong to a batch. Please refresh the page.');
+          addToast('You already belong to a batch. Please refresh the page.', 'error', 5000, 'Already in a batch');
           return;
         }
       }
-      setJoinError(getJoinErrorMessage(error));
+      addToast(getJoinErrorMessage(error), 'error', 5000, 'Join failed');
     } finally {
       joinInFlight.current = false;
       setIsJoining(false);
@@ -221,106 +245,133 @@ export default function OnboardingCard() {
       .join(' · ')
     : undefined;
 
+
+  const navigate = useNavigate()
+
+  const handleViewProfile = () => {
+    navigate('/profile');
+  };
+
+  const handleLogout = async () => {
+    if (isLoggingOut) return;
+    setIsLoggingOut(true);
+
+    try {
+      await logout();
+    } catch {
+      // The local session is cleared below even when the request fails.
+    } finally {
+      clearAuth();
+    }
+
+    navigate('/auth/login', { replace: true });
+  };
+
   return (
-    <section
-      aria-labelledby="onboarding-heading"
-      className="md:m-10 m-4 flex flex-col gap-8 rounded-3xl border border-grey-50 bg-surface p-[30px] shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)]"
-    >
-      <SectionHeading
-        id="onboarding-heading"
-        title="Complete your onboarding"
-        subtitle={
-          onboardingLoading
-            ? 'Loading your onboarding status…'
-            : stepsLeft === 0
-              ? 'All steps complete.'
-              : `You are just ${stepsLeft} step${stepsLeft === 1 ? '' : 's'} away from onboarding.`
-        }
-      />
+    <div>
+      <header className="mx-4 mt-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 md:mx-10 md:ml-[50px]"> <Salutation name={INTERN_NAME} />
+        <TopBar
+          options={INTERNSHIP_OPTIONS}
+          userInitials="IN"
+          status="Active"
+          onViewProfile={handleViewProfile}
+          onLogout={handleLogout}
+        />
+      </header>
+      <section
+        aria-labelledby="onboarding-heading"
+        className="md:m-10 md:ml-[50px] m-4 flex flex-col gap-8 rounded-3xl border border-grey-50 bg-surface p-[30px] shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)]"
+      >
+        <SectionHeading
+          id="onboarding-heading"
+          title="Complete your onboarding"
+          subtitle={
+            onboardingLoading
+              ? 'Loading your onboarding status…'
+              : stepsLeft === 0
+                ? 'All steps complete.'
+                : `You are just ${stepsLeft} step${stepsLeft === 1 ? '' : 's'} away from onboarding.`
+          }
+        />
 
-      <ol className="flex flex-col">
-        <StepRow state="done" title="Account created" />
-        {accessLoading ? (
-          <StepRow state="pending" title="Your batch">
-            <p role="status" className="text-sm leading-5 text-ink-400">
-              Checking your batch status…
-            </p>
-          </StepRow>
-        ) : batch ? (
-          <StepRow state="done" title={`Joined ${batch.name}`} subtitle={joinedSubtitle}>
-            <p className="text-sm leading-5 text-ink-700">You're already in a batch.</p>
-            {notice && <BatchNotice tone={notice.tone} text={notice.text} />}
-          </StepRow>
-        ) : (
-          <StepRow
-            state="active"
-            title="Join your batch"
-            subtitle={
-              <span className="inline-flex items-center gap-2">
-                Enter the batch code shared by your coordinator.
-                <span title="Ask your coordinator or HR for the batch code." className="text-ink-700">
-                  <InfoIcon aria-label="Batch code help" role="img" />
-                </span>
-              </span>
-            }
-          >
-            <div className="flex max-w-[380px] flex-col gap-3 md:max-w-[640px]">
-              <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
-                <div className="min-w-0 md:flex-1">
-                  <BatchCodeInput
-                    value={rawCode}
-                    onChange={handleCodeChange}
-                    onSubmit={() => void handleJoin()}
-                    disabled={isJoining}
-                    invalid={joinError !== null}
-                  />
-                </div>
-                <Button
-                  className="md:h-14 md:w-auto md:shrink-0 md:px-8"
-                  onClick={() => void handleJoin()}
-                  loading={isJoining}
-                  loadingLabel="Joining..."
-                  endIcon={<ArrowUpRightIcon />}
-                >
-                  Join Batch
-                </Button>
-              </div>
-
-              {joinError && (
-                <p role="alert" className="text-sm text-red-600">
-                  {joinError}
-                </p>
-              )}
-            </div>
-          </StepRow>
-        )}
-
-        <StepRow
-          state={onboardingLoading ? 'pending' : docsComplete ? 'done' : canUpload ? 'active' : 'pending'}
-          title={onboardingLoading ? 'Documents' : docsComplete ? 'Documents uploaded' : 'Upload 4 documents below'}
-          isLast
-        >
-          {docsLoading ? (
-            <p role="status" className="text-sm leading-5 text-ink-400">
-              Loading your documents…
-            </p>
+        <ol className="flex flex-col">
+          <StepRow state="done" title="Account created" />
+          {accessLoading ? (
+            <StepRow state="pending" title="Your batch">
+              <p role="status" className="text-sm leading-5 text-ink-400">
+                Checking your batch status…
+              </p>
+            </StepRow>
+          ) : batch ? (
+            <StepRow state="done" title={`Joined ${batch.name}`} subtitle={joinedSubtitle}>
+              <p className="text-sm leading-5 text-ink-700">You're already in a batch.</p>
+              {notice && <BatchNotice tone={notice.tone} text={notice.text} />}
+            </StepRow>
           ) : (
-            <>
-              {docsError && (
-                <p role="alert" className="text-sm leading-5 text-red-600">
-                  {docsError}
-                </p>
-              )}
-              <DocumentUploadGrid
-                documents={ONBOARDING_DOCUMENTS}
-                disabled={!canUpload}
-                states={docStates}
-                onUploaded={handleUploaded}
-              />
-            </>
+            <StepRow
+              state="active"
+              title="Join your batch"
+              subtitle={
+                <span className="inline-flex items-center gap-2">
+                  Enter the batch code shared by your coordinator.
+                  <span title="Ask your coordinator or HR for the batch code." className="text-ink-700">
+                    <InfoIcon aria-label="Batch code help" role="img" />
+                  </span>
+                </span>
+              }
+            >
+              <div className="flex max-w-[380px] flex-col gap-3 md:max-w-[640px]">
+                <div className="flex flex-col gap-3 md:flex-row md:items-start md:gap-4">
+                  <div className="min-w-0 md:flex-1">
+                    <BatchCodeInput
+                      value={rawCode}
+                      onChange={handleCodeChange}
+                      onSubmit={() => void handleJoin()}
+                      disabled={isJoining}
+                      invalid={codeInvalid}
+                    />
+                  </div>
+                  <Button
+                    className="md:h-14 md:w-auto md:shrink-0 md:px-8"
+                    onClick={() => void handleJoin()}
+                    loading={isJoining}
+                    loadingLabel="Joining..."
+                    endIcon={<ArrowUpRightIcon />}
+                  >
+                    Join Batch
+                  </Button>
+                </div>
+              </div>
+            </StepRow>
           )}
-        </StepRow>
-      </ol>
-    </section>
+
+          <StepRow
+            state={onboardingLoading ? 'pending' : docsComplete ? 'done' : canUpload ? 'active' : 'pending'}
+            title={onboardingLoading ? 'Documents' : docsComplete ? 'Documents uploaded' : 'Upload 4 documents below'}
+            isLast
+          >
+            {docsLoading ? (
+              <p role="status" className="text-sm leading-5 text-ink-400">
+                Loading your documents…
+              </p>
+            ) : (
+              <>
+                {docsError && (
+                  <p role="alert" className="text-sm leading-5 text-red-600">
+                    {docsError}
+                  </p>
+                )}
+                <DocumentUploadGrid
+                  documents={ONBOARDING_DOCUMENTS}
+                  disabled={!canUpload}
+                  states={docStates}
+                  onUploaded={handleUploaded}
+                />
+              </>
+            )}
+          </StepRow>
+        </ol>
+      </section>
+    </div>
   );
 }

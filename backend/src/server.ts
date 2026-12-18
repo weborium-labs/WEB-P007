@@ -6,6 +6,7 @@ import { app } from './app.js';
 import { env } from './config/env.js';
 import { prisma } from './lib/prisma.js';
 import { sesClient } from './integrations/aws/ses.client.js';
+import { closeAllNotificationStreams } from './services/notification-stream.service.js';
 
 const server = createServer(app);
 
@@ -28,6 +29,8 @@ const shutdown = async (signal: string) => {
   }, 10000);
 
   forceKillTimer.unref();
+
+  closeAllNotificationStreams();
 
   server.close(async (error) => {
     if (error) {

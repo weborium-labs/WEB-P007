@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent } from 'react';
 import { ACCEPT_ATTRIBUTE, validateDocumentFile } from '../../lib/onboarding';
 import { uploadDocument, type DocumentState, type DocumentStatus } from '../../services/onboarding.service';
 import type { OnboardingDocument } from '../../types/types';
+import { useToast } from '../../context/ToastContext';
 import { CheckIcon } from '../intern-dashboard/Icons';
 
 /** Verification status copy shown on a submitted document. */
@@ -36,7 +37,7 @@ export default function DocumentUploadCard({
   const [isUploading, setIsUploading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [fileName, setFileName] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { addToast } = useToast();
 
   const rejected = state?.status === 'REJECTED';
   // Uploaded and not rejected: submitted for verification — no upload prompt.
@@ -49,11 +50,10 @@ export default function DocumentUploadCard({
     if (!file || locked || uploadInFlight.current) return;
     const problem = validateDocumentFile(file);
     if (problem) {
-      setError(problem);
+      addToast(problem, 'warning', undefined, 'File rejected');
       return;
     }
 
-    setError(null);
     setProgress(0);
     setFileName(null);
     uploadInFlight.current = true;
@@ -63,9 +63,15 @@ export default function DocumentUploadCard({
       const result = await uploadDocument({ docType: document.type, file, onProgress: setProgress });
       setFileName(result.fileName);
       onUploaded(document.type, result.status);
+      addToast(`${document.label} uploaded.`, 'success', undefined, 'Upload complete');
     } catch (err) {
       // A failed replacement keeps the previously uploaded state (it lives in `state`).
-      setError(err instanceof Error ? err.message : 'Upload failed. Please try again.');
+      addToast(
+        err instanceof Error ? err.message : 'Upload failed. Please try again.',
+        'error',
+        5000,
+        'Upload failed',
+      );
     } finally {
       uploadInFlight.current = false;
       setIsUploading(false);
@@ -95,7 +101,7 @@ export default function DocumentUploadCard({
     if (locked) return;
     const files = e.dataTransfer.files;
     if (files.length > 1) {
-      setError('Please upload one file at a time.');
+      addToast('Please upload one file at a time.', 'warning', undefined, 'One file at a time');
       return;
     }
     handleFile(files[0]);
@@ -181,12 +187,6 @@ export default function DocumentUploadCard({
           e.target.value = ''; // allow re-selecting the same file
         }}
       />
-
-      {error ? (
-        <p role="alert" className="text-xs font-medium leading-4 text-bad">
-          {error}
-        </p>
-      ) : null}
     </div>
   );
 }

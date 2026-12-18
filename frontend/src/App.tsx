@@ -22,6 +22,8 @@ import UserDetailPage from './page/admin/UserDetailPage';
 import { dashboardPathForRole } from './lib/routes';
 import { useAuthStore } from './store/auth.store';
 import OnboardingCard from './component/onboarding/OnboardingCard';
+import { ToastProvider } from './context/ToastContext';
+import LogoutPage from './page/LogoutPage';
 
 function AppLayout() {
   return (
@@ -97,39 +99,44 @@ export default function App() {
 
   return (
     <div className="font-inter">
-      <BrowserRouter>
-        <Routes>
-          <Route element={<AppLayout />}>
-            <Route path="/" element={<LandingPage />} />
+      <ToastProvider>
+        <div>
+          <BrowserRouter>
+            <Routes>
+              <Route element={<AppLayout />}>
+                <Route path="/" element={<LandingPage />} />
 
-            <Route path="/auth/signup" element={<SignupRoute />} />
-            <Route path="/auth/login" element={<LoginRoute />} />
-            <Route path="/verify-token" element={<CaptureToken />} />
-            <Route path="/auth/failure" element={<AuthFailurePage />} />
-            <Route path="/auth/google/role" element={<GoogleSignupRolePage />} />
-            <Route path="/intern/onboarding" element={<OnboardingCard />} />
+                <Route path="/auth/signup" element={<SignupRoute />} />
+                <Route path="/auth/login" element={<LoginRoute />} />
+                <Route path="/verify-token" element={<CaptureToken />} />
+                <Route path="/auth/failure" element={<AuthFailurePage />} />
+                <Route path="/auth/google/role" element={<GoogleSignupRolePage />} />
+                <Route path="/intern/onboarding" element={<OnboardingCard />} />
 
-            <Route element={<ProtectedRoute />}>
-              <Route path="/dashboard" element={<DashboardRedirect />} />
-              <Route path="/intern/dashboard" element={<InternDashboard />} />
-              <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />
-              <Route path="/hr/dashboard" element={<HrDashboard />} />
-              <Route element={<RequireRole roles={['ADMIN']} />}>
-                <Route path="/admin/dashboard" element={<AdminDashboard />} />
-                <Route path="/admin/users" element={<UsersPage />} />
-                <Route path="/admin/users/:userId" element={<UserDetailPage />} />
+                <Route element={<ProtectedRoute />}>
+                  <Route path="/dashboard" element={<DashboardRedirect />} />
+                  <Route path="/intern/dashboard" element={<InternDashboard />} />
+                  <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />
+                  <Route path="/hr/dashboard" element={<HrDashboard />} />
+                  <Route element={<RequireRole roles={['ADMIN']} />}>
+                    <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                    <Route path="/admin/users" element={<UsersPage />} />
+                    <Route path="/admin/users/:userId" element={<UserDetailPage />} />
+                  </Route>
+                  <Route path="/profile" element={<ProfilePage />} />
+                </Route>
+
+                <Route path="/terms-and-services" element={<TermsAndServicesRoute />} />
+                <Route path="/login" element={<Navigate to="/auth/login" replace />} />
+                <Route path="/logout" element={<LogoutPage />} />
+                <Route path="/signup" element={<Navigate to="/auth/signup" replace />} />
+                <Route path="/terms" element={<Navigate to="/terms-and-services" replace />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
-              <Route path="/profile" element={<ProfilePage />} />
-            </Route>
-
-            <Route path="/terms-and-services" element={<TermsAndServicesRoute />} />
-            <Route path="/login" element={<Navigate to="/auth/login" replace />} />
-            <Route path="/signup" element={<Navigate to="/auth/signup" replace />} />
-            <Route path="/terms" element={<Navigate to="/terms-and-services" replace />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+            </Routes>
+          </BrowserRouter>
+        </div>
+      </ToastProvider>
     </div>
   );
 }
