@@ -24,11 +24,17 @@ import { LogOut, User2 } from 'lucide-react';
 const SIDEBAR_WIDTH = 272;
 const COLLAPSED_WIDTH = 72;
 const TOPBAR_HEIGHT = 56;
+/** Top bar height including the device safe area (notch / status bar). */
+const TOPBAR_OFFSET = `calc(${TOPBAR_HEIGHT}px + env(safe-area-inset-top))`;
 const STORAGE_KEY = 'sidebar-collapsed';
 const SIDEBAR_ID = 'app-sidebar';
 const MENU_ID = 'app-more-menu';
 /** Matches Tailwind's `lg` breakpoint. At/above this the sidebar is docked. */
 const DESKTOP_QUERY = '(min-width: 1024px)';
+
+/** Shared greys (single source of truth): hover on pointer devices, pressed feedback on touch. */
+const HOVER_BG = 'hover:bg-[#EEEEEE] active:bg-[#E0E0E0]';
+const ACTIVE_BG = 'bg-[#E0E0E0]';
 
 /** Exact-match routes where the sidebar is hidden. */
 const HIDDEN_EXACT: readonly string[] = ['/'];
@@ -225,7 +231,7 @@ const ADMIN_NAV_ITEMS: readonly NavItem[] = [{ label: 'Users', to: '/admin/users
 /*  Components                                                                 */
 /* -------------------------------------------------------------------------- */
 
-const ICON_BUTTON = 'flex h-10 w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-ink outline-none transition-colors hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30';
+const ICON_BUTTON = `flex h-10 w-10 shrink-0 items-center justify-center rounded-md p-1.5 text-ink outline-none transition-colors ${HOVER_BG} focus-visible:ring-2 focus-visible:ring-ink/30`;
 
 const SidebarLink = memo(function SidebarLink({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
   const Icon = item.icon;
@@ -235,7 +241,13 @@ const SidebarLink = memo(function SidebarLink({ item, collapsed }: { item: NavIt
         to={item.to}
         title={collapsed ? item.label : undefined}
         aria-label={collapsed ? item.label : undefined}
-        className="flex h-10 w-full items-center rounded-md p-1.5 text-ink outline-none transition-colors hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30"
+        className={({ isActive }) =>
+          [
+            'flex h-10 w-full items-center rounded-md p-1.5 text-ink outline-none transition-colors duration-200 ease-in-out',
+            'focus-visible:ring-2 focus-visible:ring-ink/30',
+            isActive ? ACTIVE_BG : `bg-transparent ${HOVER_BG}`,
+          ].join(' ')
+        }
       >
         <Icon className="h-6 w-6 shrink-0" />
         <span
@@ -254,13 +266,18 @@ const SidebarLink = memo(function SidebarLink({ item, collapsed }: { item: NavIt
 const MenuLink = memo(function MenuLink({ item, onNavigate }: { item: NavItem; onNavigate: () => void }) {
   const Icon = item.icon;
   return (
-    <li className="w-full">
+    <li className="w-full shrink-0">
       <NavLink
         to={item.to}
         onClick={onNavigate}
         className={({ isActive }) =>
-          `flex h-10 w-full items-center gap-2.5 rounded-lg p-1.5 text-ink outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ink/30 ${isActive ? 'bg-ink/10' : 'hover:bg-grey-50'
-          }`
+          [
+            'flex h-10 w-full items-center gap-2.5 rounded-lg p-1.5',
+            'text-ink outline-none',
+            'transition-colors duration-200 ease-in-out',
+            'focus-visible:ring-2 focus-visible:ring-ink/30',
+            isActive ? ACTIVE_BG : `bg-transparent ${HOVER_BG}`,
+          ].join(' ')
         }
       >
         <Icon className="h-6 w-6 shrink-0" />
@@ -303,22 +320,18 @@ export default function Sidebar() {
   const width = collapsed ? COLLAPSED_WIDTH : SIDEBAR_WIDTH;
 
   useLayoutEffect(() => {
-
-    if (hidden) true;
-
     const element = mobileMenuRef.current;
 
     if (!element) return;
 
     gsap.set(element, {
       autoAlpha: 0,
-      y: -16,
-    })
+    });
 
     return () => {
       gsap.killTweensOf(element);
-    }
-  }, [hidden])
+    };
+  }, [hidden]);
 
   useEffect(() => {
     const element = mobileMenuRef.current;
@@ -332,35 +345,35 @@ export default function Sidebar() {
         autoAlpha: dropdownOpen ? 1 : 0,
         y: 0,
       });
-      return
+      return;
     }
 
     if (dropdownOpen) {
-      gsap.fromTo(element, {
-        autoAlpha: 0,
-        y: -156
-      }, {
-        autoAlpha: 1,
-        y: 0,
-        duration: 0.8,
-        ease: 'power2.out',
-        overwrite: 'auto'
-      });
+      gsap.fromTo(
+        element,
+        {
+          autoAlpha: 0,
+        },
+        {
+          autoAlpha: 1,
+          duration: 0.8,
+          ease: 'power2.out',
+          overwrite: 'auto',
+        },
+      );
     } else {
       gsap.to(element, {
         autoAlpha: 0,
-        y: -156,
         duration: 0.35,
         ease: 'power2.in',
-        overwrite: 'auto'
-      })
+        overwrite: 'auto',
+      });
     }
 
     return () => {
       gsap.killTweensOf(element);
-    }
-
-  }, [dropdownOpen, hidden])
+    };
+  }, [dropdownOpen, hidden]);
 
   const toggleCollapsed = useCallback(() => {
     setCollapsed((c) => {
@@ -393,24 +406,33 @@ export default function Sidebar() {
   }, [dropdownOpen]);
 
   // Reserve space for the sidebar (left, desktop) or the top bar (top, mobile/tablet).
+  // Also exposes --topbar-h / --sidebar-w so layouts can use them instead of body padding.
   useLayoutEffect(() => {
     if (hidden) return;
+    const root = document.documentElement;
     const { style } = document.body;
     const prev = {
       left: style.paddingLeft,
       top: style.paddingTop,
       transition: style.transition,
     };
-    style.transition = 'padding-left 300ms ease-in-out';
+
+    root.style.setProperty('--topbar-h', TOPBAR_OFFSET);
+    root.style.setProperty('--sidebar-w', `${width}px`);
+
     if (isDesktop) {
+      style.transition = 'padding-left 300ms ease-in-out';
       style.paddingLeft = `${width}px`;
     } else {
-      style.paddingTop = `${TOPBAR_HEIGHT}px`;
+      style.paddingTop = TOPBAR_OFFSET;
     }
+
     return () => {
       style.paddingLeft = prev.left;
       style.paddingTop = prev.top;
       style.transition = prev.transition;
+      root.style.removeProperty('--topbar-h');
+      root.style.removeProperty('--sidebar-w');
     };
   }, [hidden, isDesktop, width]);
 
@@ -418,60 +440,69 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Top bar (< lg): logo · status · three-dots menu */}
-      <header
-        className="fixed inset-x-0 top-0 z-30 grid grid-cols-[1fr_auto_1fr] items-center border-b border-grey-50 bg-surface px-3 lg:hidden"
-        style={{ height: TOPBAR_HEIGHT }}
+      {/* Top bar + dropdown (< lg): one fixed wrapper so the menu always sits directly under the bar */}
+      <div
+        className="fixed inset-x-0 top-0 z-30 border-b border-grey-50 bg-surface lg:hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <Link
-          to="/dashboard"
-          aria-label="Home"
-          className="flex h-10 w-fit items-center justify-self-start rounded-md p-1.5 outline-none focus-visible:ring-2 focus-visible:ring-ink/30"
+        {/* Click-away layer */}
+        {dropdownOpen && <div aria-hidden="true" onClick={closeMenu} className="fixed inset-0 z-0" />}
+
+        <header
+          className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-center px-3"
+          style={{ height: TOPBAR_HEIGHT }}
         >
-          <Logo />
-        </Link>
+          <Link
+            to="/dashboard"
+            aria-label="Home"
+            className={`flex h-10 w-fit items-center justify-self-start rounded-md p-1.5 outline-none transition-colors ${HOVER_BG} focus-visible:ring-2 focus-visible:ring-ink/30`}
+          >
+            <Logo />
+          </Link>
 
-        <div className="flex items-center gap-1.5 font-inter text-sm font-medium leading-5 text-[#2563EB]">
-          <span>Active</span>
-          <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
-        </div>
+          <div className="flex items-center gap-1.5 font-inter text-sm font-medium leading-5 text-[#2563EB]">
+            <span>Active</span>
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
+          </div>
 
-        <button
-          type="button"
-          onClick={toggleMenu}
-          aria-label={menuOpen ? 'Close menu' : 'More options'}
-          aria-haspopup="menu"
-          aria-expanded={menuOpen}
-          aria-controls={MENU_ID}
-          className={`${ICON_BUTTON.replace('rounded-md', 'rounded-full')} justify-self-end ${menuOpen ? 'bg-grey-50' : ''}`}
+          <button
+            type="button"
+            onClick={toggleMenu}
+            aria-label={menuOpen ? 'Close menu' : 'More options'}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-controls={MENU_ID}
+            className={`${ICON_BUTTON.replace('rounded-md', 'rounded-full')} justify-self-end ${menuOpen ? 'bg-[#E0E0E0]' : ''}`}
+          >
+            <MoreIcon className="h-6 w-6" />
+          </button>
+        </header>
+
+        {/* Three-dots dropdown */}
+        <nav
+          ref={mobileMenuRef}
+          id={MENU_ID}
+          aria-label="Main"
+          aria-hidden={!dropdownOpen}
+          style={{
+            right: 'max(0.75rem, env(safe-area-inset-right))',
+            maxHeight: 'calc(100dvh - var(--topbar-h, 56px) - 1rem)',
+          }}
+          className={`invisible absolute top-full z-20 mt-1 w-[220px] max-w-[calc(100vw-1.5rem)] origin-top-right overflow-y-auto overscroll-contain rounded-xl border border-grey-50 bg-surface p-2 shadow-xl ${dropdownOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}
         >
-          <MoreIcon className="h-6 w-6" />
-        </button>
-      </header>
-
-      {/* Click-away layer (< lg only) */}
-      {dropdownOpen && <div aria-hidden="true" onClick={closeMenu} className="fixed inset-0 z-40 lg:hidden" />}
-
-      {/* Three-dots dropdown (< lg only) */}
-      <nav
-        ref={mobileMenuRef}
-        id={MENU_ID}
-        aria-label="Main"
-        aria-hidden={!dropdownOpen}
-        style={{ top: TOPBAR_HEIGHT + 10, right: 'max(0.75rem, env(safe-area-inset-right))', }}
-        className={`fixed z-50 invisible w-[220px] max-w-[calc(100vw-1.5rem)] origin-top-right rounded-xl border border-grey-50 bg-surface p-2 shadow-xl lg:hidden ${dropdownOpen ? 'pointer-events-auto' : 'pointer-events-none'}`}>
-        <ul className="flex w-full flex-col items-start gap-1">
-          {navItems.map((item) => (
-            <MenuLink key={item.to} item={item} onNavigate={closeMenu} />
-          ))}
-        </ul>
-      </nav>
+          <ul className="flex w-full flex-col items-start gap-1">
+            {navItems.map((item) => (
+              <MenuLink key={item.to} item={item} onNavigate={closeMenu} />
+            ))}
+          </ul>
+        </nav>
+      </div>
 
       {/* Docked sidebar (lg+ only) */}
       <aside
         id={SIDEBAR_ID}
         style={{ width: `${width}px`, height: '100dvh' }}
-        className="fixed left-0 top-0 z-50 hidden h-screen overflow-y-auto overflow-x-hidden overscroll-contain border-r border-grey-50 bg-surface px-4 py-8 transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:block"
+        className="fixed left-0 top-0 z-50 hidden overflow-y-auto overflow-x-hidden overscroll-contain border-r border-grey-50 bg-surface px-4 py-8 transition-[width] duration-300 ease-in-out motion-reduce:transition-none lg:block"
       >
         <div className="flex w-full flex-col items-start gap-9">
           <div
@@ -482,7 +513,7 @@ export default function Sidebar() {
               to="/dashboard"
               aria-label="Home"
               tabIndex={collapsed ? -1 : 0}
-              className={`flex h-10 items-center justify-center overflow-hidden rounded-md transition-[width,opacity] duration-300 ease-in-out motion-reduce:transition-none ${collapsed ? 'pointer-events-none w-0 p-0 opacity-0' : 'w-[39px] p-1.5 opacity-100'
+              className={`flex h-10 items-center justify-center overflow-hidden rounded-md transition-[width,opacity,background-color] duration-300 ease-in-out motion-reduce:transition-none ${HOVER_BG} ${collapsed ? 'pointer-events-none w-0 p-0 opacity-0' : 'w-[39px] p-1.5 opacity-100'
                 }`}
             >
               <Logo />
@@ -519,11 +550,12 @@ export default function Sidebar() {
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
         aria-controls={SIDEBAR_ID}
         aria-pressed={!collapsed}
+
         style={{
           right: 'max(1rem, env(safe-area-inset-right))',
           bottom: 'max(1rem, env(safe-area-inset-bottom))',
         }}
-        className="fixed z-[60] hidden h-12 w-12 items-center justify-center rounded-full border border-grey-50 bg-surface text-ink shadow-lg outline-none transition-[transform,background-color] duration-200 hover:bg-grey-50 focus-visible:ring-2 focus-visible:ring-ink/30 active:scale-95 motion-reduce:transition-none lg:flex"
+        className={`fixed z-[60] hidden h-12 w-12 items-center justify-center rounded-full border border-grey-50 bg-surface text-ink shadow-lg outline-none transition-[transform,background-color] duration-200 ${HOVER_BG} focus-visible:ring-2 focus-visible:ring-ink/30 active:scale-95 motion-reduce:transition-none lg:flex`}
       >
         <DrawerIcon className="h-6 w-6" />
       </button>
