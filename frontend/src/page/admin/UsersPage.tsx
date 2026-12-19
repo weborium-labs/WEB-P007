@@ -78,12 +78,6 @@ export default function UsersPage() {
     [searchParams, setSearchParams],
   );
 
-  const [lastSyncedQ, setLastSyncedQ] = useState(state.q);
-  if (state.q !== lastSyncedQ && state.q !== debouncedSearch.trim()) {
-    setLastSyncedQ(state.q);
-    setSearchInput(state.q);
-  }
-
   useEffect(() => {
     const trimmed = debouncedSearch.trim();
     if (trimmed === state.q) return;
