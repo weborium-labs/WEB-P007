@@ -269,7 +269,8 @@ export default function OnboardingCard() {
 
   return (
     <div>
-      <header className="mx-4 mt-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 md:mx-10 md:ml-[50px]"> <Salutation name={INTERN_NAME} />
+      <header className="mx-4 mt-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 md:mx-10 md:ml-[50px]">
+        <Salutation name={INTERN_NAME} />
         <TopBar
           options={INTERNSHIP_OPTIONS}
           userInitials="IN"

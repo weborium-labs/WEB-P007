@@ -45,6 +45,19 @@ export const getBatch: RequestHandler = asyncHandler(async (req, res) => {
   return res.status(200).json(new ApiResponse(200, data, 'Batch fetched successfully.'));
 });
 
+export const getBatchById: RequestHandler = asyncHandler(async (req, res) => {
+  const batchId = req.params.batchId;
+
+  if (!batchId) return res.status(400).json(new ApiError(400, 'Batch Id is required'));
+
+  const result = await prisma.batch.findUnique({
+    where: {
+      id: String(batchId)
+    }
+  })
+  return res.status(200).json(new ApiResponse(200, result))
+})
+
 export const createBatch: RequestHandler = asyncHandler(async (req, res) => {
   const input = getValidated<CreateBatchInput>(req, 'body');
   const data = await batchService.createBatch(actorOf(req), input);
@@ -213,3 +226,15 @@ export const getInternAccess: RequestHandler = asyncHandler(async (req, res) => 
     ),
   );
 });
+
+export const getBatchIdFromUserId = asyncHandler(async (req, res) => {
+  const { userId } = getAuth(req);
+
+  const batchId = prisma.user.findUnique({
+    where: {
+      id: userId
+    }
+  })
+
+
+})

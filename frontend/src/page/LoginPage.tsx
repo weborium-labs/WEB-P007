@@ -90,6 +90,7 @@ export default function Login() {
         password,
       });
       setAuth(user, accessToken);
+      addToast(`Welcome back, ${user.username || 'friend'}!`, 'success', undefined, 'Welcome');
 
       // Role-based landing: each role goes to its own dashboard.
       navigate(dashboardPathForRole(user.role), { replace: true });

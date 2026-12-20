@@ -78,8 +78,20 @@ const isStaff = (role: Role): boolean => role === Role.ADMIN || role === Role.HR
 
 const notFound = () => new ApiError(404, 'Batch not found.');
 
+/**
+ * Batches an HR may act on: they own it (batch.hr) *or* are assigned to it as
+ * a member (user.batchId) — the app links an HR to a batch either way, so both
+ * grant access. Exported for the document routes, which scope identically.
+ */
+export const hrBatchScope = (actor: Actor): Prisma.BatchWhereInput => ({
+  OR: [
+    { hr: { some: { id: actor.userId } } },
+    ...(actor.batchId ? [{ id: actor.batchId }] : []),
+  ],
+});
+
 const manageScope = (actor: Actor): Prisma.BatchWhereInput =>
-  actor.role === Role.ADMIN ? {} : { hr: { some: { id: actor.userId } } };
+  actor.role === Role.ADMIN ? {} : hrBatchScope(actor);
 
 const viewScope = (actor: Actor, now: Date): Prisma.BatchWhereInput => {
   switch (actor.role) {
@@ -87,7 +99,7 @@ const viewScope = (actor: Actor, now: Date): Prisma.BatchWhereInput => {
       return {};
 
     case Role.HR:
-      return { isArchived: false, hr: { some: { id: actor.userId } } };
+      return { isArchived: false, ...hrBatchScope(actor) };
 
     case Role.GPM:
       return {

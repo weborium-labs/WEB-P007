@@ -8,17 +8,22 @@ import {
     createDocumentDownloadUrl,
     createDocumentUploadUrl,
     getMyDocumentOverview,
+    getVerificationRequests,
     getUserDocumentOverview,
+    reviewInternDocuments,
 } from '../services/document.service.js';
 
 import type {
     CompleteUploadInput,
     CreateUploadUrlInput,
     DocumentType,
+    ReviewInput,
 } from '../validators/document.validator.js';
 
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { ApiError } from '../utils/ApiError.js';
+import { prisma } from '../lib/prisma.js';
 
 export const createUploadUrl: RequestHandler = asyncHandler(
     async (req, res) => {
@@ -167,3 +172,93 @@ export const getUserDocumentDownloadUrl: RequestHandler =
                 ),
             );
     });
+
+export const getDocumentReqCount: RequestHandler = asyncHandler(async (req, res) => {
+    const userId = req.auth?.userId;
+    const batchId = req.params.batchId;
+
+    if (!userId || !batchId) {
+        return res.status(400).json(new ApiError(400, 'userId or batchId missing.'));
+    }
+
+    const totalRequests = await prisma.document.count({
+        where: {
+            user: {
+                batchId: String(batchId),
+            },
+            OR: [
+                { aadharStatus: 'PENDING' },
+                { pancardStatus: 'PENDING' },
+                { sscStatus: 'PENDING' },
+                { hscStatus: 'PENDING' },
+            ],
+        },
+    });
+
+    return res.status(200).json(
+        new ApiResponse(200, { totalRequests }, 'Document request count fetched successfully.')
+    );
+});
+
+export const getBatchVerificationRequests: RequestHandler =
+    asyncHandler(async (req, res) => {
+        const actor = getAuth(req);
+
+        const { batchId } = getValidated<{
+            batchId: string;
+        }>(req, 'params');
+
+        const { page, limit } = getValidated<{
+            page: number;
+            limit: number;
+        }>(req, 'query');
+
+        const result = await getVerificationRequests(
+            batchId,
+            actor,
+            page,
+            limit,
+        );
+
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    result,
+                    'Verification requests fetched successfully.',
+                ),
+            );
+    });
+
+export const reviewUserDocuments: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const actor = getAuth(req);
+
+        const { userId } = getValidated<{
+            userId: string;
+        }>(req, 'params');
+
+        const { decision, reason } =
+            getValidated<ReviewInput>(req, 'body');
+
+        const overview = await reviewInternDocuments(
+            userId,
+            decision,
+            reason,
+            actor,
+        );
+
+        return res
+            .status(200)
+            .json(
+                new ApiResponse(
+                    200,
+                    overview,
+                    decision === 'APPROVED'
+                        ? 'Documents approved successfully.'
+                        : 'Documents rejected successfully.',
+                ),
+            );
+    },
+);

@@ -24,6 +24,7 @@ import { useAuthStore } from './store/auth.store';
 import OnboardingCard from './component/onboarding/OnboardingCard';
 import { ToastProvider } from './context/ToastContext';
 import LogoutPage from './page/LogoutPage';
+import HrVerification from './page/dashboards/hr/HrVerification';
 
 function AppLayout() {
   return (
@@ -118,6 +119,7 @@ export default function App() {
                   <Route path="/intern/dashboard" element={<InternDashboard />} />
                   <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />
                   <Route path="/hr/dashboard" element={<HrDashboard />} />
+                  <Route path='/hr/verification' element={<HrVerification />} />
                   <Route element={<RequireRole roles={['ADMIN']} />}>
                     <Route path="/admin/dashboard" element={<AdminDashboard />} />
                     <Route path="/admin/users" element={<UsersPage />} />

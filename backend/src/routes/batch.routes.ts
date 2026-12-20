@@ -4,7 +4,9 @@ import {
   archiveBatch,
   createBatch,
   getBatch,
+  getBatchById,
   getBatchCode,
+  getBatchIdFromUserId,
   listBatches,
   restoreBatch,
   setBatchHr,
@@ -27,7 +29,9 @@ const router: ExpressRouter = Router();
 router.use(authenticate);
 
 router.get('/', validate({ query: listBatchesQuerySchema }), listBatches);
+
 router.get('/:batchId', validate({ params: batchIdParamSchema }), getBatch);
+router.get('/get-by-id/:batchId', validate({ params: batchIdParamSchema }), getBatchById);
 
 router.post('/', authorize(Role.ADMIN, Role.HR), validate({ body: createBatchSchema }), createBatch);
 
@@ -40,10 +44,10 @@ router.patch(
 
 router.put(
   '/:batchId/hr',
-  authorize(Role.ADMIN),
+  authorize(Role.ADMIN , Role.HR),
   validate({ params: batchIdParamSchema, body: assignBatchHrSchema }),
   setBatchHr,
-); 
+);
 
 router.delete('/:batchId', authorize(Role.ADMIN, Role.HR), validate({ params: batchIdParamSchema }), archiveBatch);
 router.post('/:batchId/restore', authorize(Role.ADMIN), validate({ params: batchIdParamSchema }), restoreBatch);

@@ -14,14 +14,14 @@ const router: Router = Router();
 router.get(
     '/access',
     authenticate,
-    authorize(Role.INTERN),
+    authorize(Role.INTERN, Role.HR),
     getInternAccess,
 );
 
 router.post(
     '/join-batch/:batchCode',
     authenticate,
-    authorize(Role.INTERN),
+    authorize(Role.INTERN, Role.HR),
     joinInternToBatch,
 );
 
