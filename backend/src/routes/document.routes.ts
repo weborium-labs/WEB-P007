@@ -3,10 +3,13 @@ import { Router } from 'express';
 import {
     completeUpload,
     createUploadUrl,
+    getBatchVerificationRequests,
+    getDocumentReqCount,
     getMyDocumentDownloadUrl,
     getMyDocuments,
     getUserDocumentDownloadUrl,
     getUserDocuments,
+    reviewUserDocuments,
 } from '../controllers/document.controller.js';
 
 import { authenticate } from '../middlewares/authenticate.middleware.js';
@@ -18,6 +21,9 @@ import { Role } from '../generated/prisma/enums.js';
 import {
     completeUploadSchema,
     documentTypeParamSchema,
+    requestsParamsSchema,
+    requestsQuerySchema,
+    reviewSchema,
     uploadUrlSchema,
     userDocumentParamsSchema,
     userIdParamSchema,
@@ -30,9 +36,11 @@ router.use(authenticate);
 // Intern document operations
 router.get(
     '/me',
-    authorize(Role.INTERN),
+    authorize(Role.INTERN, Role.HR),
     getMyDocuments,
 );
+
+router.get('/total-documents-requests/:batchId',authorize(Role.HR),getDocumentReqCount)
 
 router.post(
     '/upload-url',
@@ -68,6 +76,24 @@ router.get(
     authorize(Role.HR, Role.ADMIN),
     validate({ params: userDocumentParamsSchema }),
     getUserDocumentDownloadUrl,
+);
+
+// HR verification queue + approve/reject decisions
+router.get(
+    '/requests/:batchId',
+    authorize(Role.HR, Role.ADMIN),
+    validate({
+        params: requestsParamsSchema,
+        query: requestsQuerySchema,
+    }),
+    getBatchVerificationRequests,
+);
+
+router.patch(
+    '/users/:userId/review',
+    authorize(Role.HR, Role.ADMIN),
+    validate(reviewSchema),
+    reviewUserDocuments,
 );
 
 export default router;

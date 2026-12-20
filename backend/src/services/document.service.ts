@@ -17,6 +17,7 @@ import {
 } from '../generated/prisma/client.js';
 
 import { prisma } from '../lib/prisma.js';
+import { hrBatchScope } from './batch.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import {
     getR2BucketName,
@@ -35,23 +36,31 @@ const DOCUMENT_CONFIG = {
         key: 'aadharUrl',
         status: 'aadharStatus',
         filename: 'aadhaar',
+        label: 'Aadhar Card',
     },
     pan: {
         key: 'pancardUrl',
         status: 'pancardStatus',
         filename: 'pan-card',
+        label: 'Pan Card',
     },
     ssc: {
         key: 'sscMarksheetUrl',
         status: 'sscStatus',
         filename: 'ssc-marksheet',
+        label: 'SSC Marksheet',
     },
     hsc: {
         key: 'hscMarksheetUrl',
         status: 'hscStatus',
         filename: 'hsc-marksheet',
+        label: 'HSC Marksheet',
     },
 } as const;
+
+const DOCUMENT_TYPES = Object.keys(
+    DOCUMENT_CONFIG,
+) as DocumentType[];
 
 const FILE_TYPES = {
     'application/pdf': 'pdf',
@@ -474,17 +483,11 @@ const getAuthorizedInternDocuments = async (
         role: Role.INTERN,
     };
 
-    // HR can only access interns belonging to batches
-    // managed by that HR account.
+    // HR can only access interns belonging to batches they
+    // manage (owner or assigned member).
     if (actor.role === Role.HR) {
         where.batch = {
-            is: {
-                hr: {
-                    some: {
-                        id: actor.userId,
-                    },
-                },
-            },
+            is: hrBatchScope(actor),
         };
     }
 
@@ -578,4 +581,207 @@ export const createDocumentDownloadUrl = async (
         downloadUrl,
         expiresIn: DOWNLOAD_URL_EXPIRY,
     };
+};
+
+/* -------------------------------------------------- */
+/* HR verification queue + review                      */
+/* -------------------------------------------------- */
+
+/** `pdf` vs `image` preview hint derived from the stored object key. */
+const documentFileType = (
+    key: string | null,
+): 'pdf' | 'image' | null => {
+    if (!key) return null;
+    return key.toLowerCase().endsWith('.pdf')
+        ? 'pdf'
+        : 'image';
+};
+
+/** One document as shown in the HR verification queue. */
+export type VerificationDocument = {
+    id: string;
+    docType: DocumentType;
+    label: string;
+    url: string | null;
+    status: VerificationStatus;
+    uploaded: boolean;
+    verified: boolean;
+    fileType: 'pdf' | 'image' | null;
+};
+
+/** One intern with at least one pending document. */
+export type VerificationRequest = {
+    id: string;
+    name: string;
+    email: string;
+    documents: VerificationDocument[];
+};
+
+/**
+ * Verification queue for one batch: interns with ≥1 PENDING document.
+ * HR may only read batches they manage; ADMIN may read any batch.
+ * `fileType` is computed here so the client can preview images only and
+ * render PDFs as a static card.
+ */
+export const getVerificationRequests = async (
+    batchId: string,
+    actor: AuthContext,
+    page: number,
+    limit: number,
+) => {
+    const batch = await prisma.batch.findFirst({
+        where: {
+            id: batchId,
+            ...(actor.role === Role.HR ? hrBatchScope(actor) : {}),
+        },
+        select: { id: true },
+    });
+
+    if (!batch) {
+        throw new ApiError(
+            404,
+            'Batch not found or you do not have access to it.',
+        );
+    }
+
+    const where: Prisma.UserWhereInput = {
+        batchId,
+        role: Role.INTERN,
+        documents: {
+            is: {
+                OR: [
+                    { aadharStatus: VerificationStatus.PENDING },
+                    { pancardStatus: VerificationStatus.PENDING },
+                    { sscStatus: VerificationStatus.PENDING },
+                    { hscStatus: VerificationStatus.PENDING },
+                ],
+            },
+        },
+    };
+
+    const [total, interns] = await Promise.all([
+        prisma.user.count({ where }),
+        prisma.user.findMany({
+            where,
+            select: {
+                id: true,
+                username: true,
+                email: true,
+                documents: true,
+            },
+            orderBy: { createdAt: 'asc' },
+            skip: (page - 1) * limit,
+            take: limit,
+        }),
+    ]);
+
+    return {
+        total,
+        page,
+        limit,
+        data: interns.map((intern) => {
+            const document = intern.documents;
+
+            return {
+                id: intern.id,
+                name: intern.username,
+                email: intern.email,
+                documents: document
+                    ? DOCUMENT_TYPES.map(
+                          (docType): VerificationDocument => {
+                              const config =
+                                  DOCUMENT_CONFIG[docType];
+                              const url = document[config.key];
+                              const status =
+                                  document[config.status];
+
+                              return {
+                                  id: document.id,
+                                  docType,
+                                  label: config.label,
+                                  url,
+                                  status,
+                                  uploaded: Boolean(url),
+                                  verified:
+                                      status ===
+                                      VerificationStatus.APPROVED,
+                                  fileType:
+                                      documentFileType(url),
+                              };
+                          },
+                      )
+                    : [],
+            };
+        }),
+    };
+};
+
+/** The two decisions an HR reviewer can apply. */
+export type DocumentDecision = 'APPROVED' | 'REJECTED';
+
+/**
+ * Applies APPROVED/REJECTED to every *uploaded* document of one intern,
+ * stamps the reviewer and stores (reject) or clears (approve) the reason.
+ * Re-deciding is idempotent — the same fields are rewritten.
+ */
+export const reviewInternDocuments = async (
+    userId: string,
+    decision: DocumentDecision,
+    reason: string | undefined,
+    actor: AuthContext,
+) => {
+    // Reuses the HR-batch / ADMIN 403 + 404 contract.
+    await getAuthorizedInternDocuments(userId, actor);
+
+    const document = await prisma.document.findUnique({
+        where: { userId },
+    });
+
+    if (!document) {
+        throw new ApiError(
+            404,
+            'No documents found for this intern.',
+        );
+    }
+
+    const hasUploads = Boolean(
+        document.aadharUrl ||
+            document.pancardUrl ||
+            document.sscMarksheetUrl ||
+            document.hscMarksheetUrl,
+    );
+
+    if (!hasUploads) {
+        throw new ApiError(
+            400,
+            'This intern has not uploaded any documents yet.',
+        );
+    }
+
+    const status =
+        decision === 'APPROVED'
+            ? VerificationStatus.APPROVED
+            : VerificationStatus.REJECTED;
+
+    const data: Prisma.DocumentUpdateInput = {
+        rejectionReason:
+            decision === 'APPROVED'
+                ? null
+                : reason?.trim() || null,
+        reviewedBy: actor.userId,
+        reviewedAt: new Date(),
+    };
+
+    // Only touch the documents the intern actually uploaded.
+    if (document.aadharUrl) data.aadharStatus = status;
+    if (document.pancardUrl) data.pancardStatus = status;
+    if (document.sscMarksheetUrl) data.sscStatus = status;
+    if (document.hscMarksheetUrl) data.hscStatus = status;
+
+    await prisma.document.update({
+        where: { userId },
+        data,
+    });
+
+    return buildDocumentOverview(userId);
 };

@@ -15,7 +15,7 @@ import { gsap } from 'gsap';
 
 import { UsersIcon } from '../ui/icons';
 import { useAuthStore } from '../../store/auth.store';
-import { LogOut, User2 } from 'lucide-react';
+import { LogOut, User2, VerifiedIcon } from 'lucide-react';
 
 /* -------------------------------------------------------------------------- */
 /*  Constants                                                                  */
@@ -217,6 +217,7 @@ interface NavItem {
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: DashboardIcon },
   { label: 'Cohort', to: '/batches-teams', icon: TeamsIcon },
+  { label: 'Verification', to: '/hr/verification', icon: VerifiedIcon },
   { label: 'Chats', to: '/chats', icon: ChatsIcon },
   { label: 'Tasks', to: '/tasks', icon: TasksIcon },
   { label: 'Tickets', to: '/tickets', icon: TicketsIcon },
