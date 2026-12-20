@@ -227,7 +227,7 @@ export const getInternAccess: RequestHandler = asyncHandler(async (req, res) => 
   );
 });
 
-export const getBatchIdFromUserId = asyncHandler(async (req, res) => {
+export const getBatchIdFromUserId: RequestHandler = asyncHandler(async (req, res) => {
   const { userId } = getAuth(req);
 
   const batchId = prisma.user.findUnique({
