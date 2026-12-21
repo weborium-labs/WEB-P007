@@ -25,6 +25,8 @@ import OnboardingCard from './component/onboarding/OnboardingCard';
 import { ToastProvider } from './context/ToastContext';
 import LogoutPage from './page/LogoutPage';
 import HrVerification from './page/dashboards/hr/HrVerification';
+import NotificationPage from './page/notifications/NotificationPage';
+import NotificationStreamBridge from './component/notification/NotificationStreamBridge';
 
 function AppLayout() {
   return (
@@ -101,6 +103,7 @@ export default function App() {
   return (
     <div className="font-inter">
       <ToastProvider>
+        <NotificationStreamBridge />
         <div>
           <BrowserRouter>
             <Routes>
@@ -115,6 +118,7 @@ export default function App() {
                 <Route path="/intern/onboarding" element={<OnboardingCard />} />
 
                 <Route element={<ProtectedRoute />}>
+                  <Route path='/notifications' element={<NotificationPage />} />
                   <Route path="/dashboard" element={<DashboardRedirect />} />
                   <Route path="/intern/dashboard" element={<InternDashboard />} />
                   <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />

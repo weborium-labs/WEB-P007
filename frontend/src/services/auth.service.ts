@@ -93,7 +93,6 @@ export async function logout() {
  */
 export async function getAccessToken() {
   const { data } = await apiClient.get<AuthResponse>('/auth/access-token');
-
   return data.data;
 }
 

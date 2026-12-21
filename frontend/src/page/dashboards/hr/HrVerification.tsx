@@ -94,6 +94,12 @@ const submitDecision = async (requestId: string, decision: Decision, reason?: st
 
 const PAGE_SIZE = 5
 
+// Touch devices (phones/tablets) get an "Open full document" action: their
+// engines — notably iOS Safari — only render the FIRST page of an embedded
+// PDF in an <iframe>, while desktop browsers scroll all pages inside it.
+const isTouchDevice =
+    typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches
+
 const initials = (name: string) =>
     name.split(" ").map((n) => n[0]).slice(0, 2).join("").toUpperCase()
 
@@ -641,6 +647,20 @@ const HrVerification = () => {
                                 </span>
                             )}
                         </div>
+
+                        {isTouchDevice && preview.doc.fileType === "pdf" && previewUrl && (
+                            <div className="flex flex-col gap-2">
+                                <p className="font-inter text-xs text-[#667085] dark:text-[#a3b0c7]">
+                                    This preview shows the first page only — open the full document to scroll through every page.
+                                </p>
+                                <a
+                                    href={previewUrl}
+                                    className="flex w-full cursor-pointer items-center justify-center rounded-lg bg-[#2563EB] px-4 py-2.5 font-inter text-sm font-semibold text-white"
+                                >
+                                    Open full document
+                                </a>
+                            </div>
+                        )}
 
                         <div className="flex flex-wrap justify-end gap-3">
                             <button
