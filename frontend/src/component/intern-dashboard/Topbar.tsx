@@ -2,6 +2,7 @@ import { BellIcon } from 'lucide-react';
 import type { InternshipOption } from '../../types/types';
 import InternshipSelector from './InternshipSelector';
 import StatusPill from './StatusPill';
+import { Link } from 'react-router-dom';
 
 interface TopBarProps {
   options: readonly InternshipOption[];
@@ -24,7 +25,9 @@ export default function TopBar({
     <div className="flex flex-wrap items-center gap-6">
       <InternshipSelector options={options} onChange={onInternshipChange} />
       <div className='hidden md:block'>
-        <BellIcon />
+        <Link to='/notifications'>
+          <BellIcon />
+        </Link>
       </div>
       <StatusPill initials={userInitials} status={status} onViewProfile={onViewProfile} onLogout={onLogout} />
     </div>

@@ -22,6 +22,7 @@ import type {
   VerifyOtpInput,
   VerifyResetOtpInput,
 } from '../validators/auth.validator.js';
+import { sesEmailService } from './ses-email.service.js';
 
 /**
  * The single canonical public user shape returned by every authenticated
@@ -121,7 +122,7 @@ export const signup = async (input: SignupInput) => {
     },
   });
 
-  await emailService.sendEmail(
+  await sesEmailService.sendEmail(
     user.email,
     `${otp} is your Weborium Labs verification code`,
     getSignupOtpEmailTemplate({ username: user.username, otp }),
