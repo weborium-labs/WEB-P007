@@ -160,18 +160,18 @@ export default function TeamFormModal({ batchId, team, interns, onClose, onChang
                     {matches.length === 0 && <li className="py-4 text-center text-sm text-ink-500">No interns found.</li>}
                 </ul>
                 {error && (
-                    <p role="alert" className="text-sm text-red-600">
+                    <p role="alert" className="text-sm text-red-600 dark:text-[#ff9ca0]">
                         {error}
                     </p>
                 )}
                 {confirmDelete && team && (
-                    <p className="text-sm text-red-600">
+                    <p className="text-sm text-red-600 dark:text-[#ff9ca0]">
                         This permanently deletes the team ({team._count.tasks} linked tasks may be affected). Press again to confirm.
                     </p>
                 )}
                 <div className="flex justify-between gap-3">
                     {team ? (
-                        <button type="button" onClick={remove} disabled={busy} className="text-sm font-semibold text-red-600">
+                        <button type="button" onClick={remove} disabled={busy} className="text-sm font-semibold text-red-600 dark:text-[#ff9ca0]">
                             {confirmDelete ? 'Confirm delete' : 'Delete team'}
                         </button>
                     ) : (

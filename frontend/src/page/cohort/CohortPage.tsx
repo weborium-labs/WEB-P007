@@ -26,7 +26,7 @@ function BatchCard({ batch }: { batch: CohortBatch }) {
     return (
         <Link
             to={`/cohort/${batch.id}`}
-            className="flex min-h-44 min-w-0 flex-col justify-between gap-4 rounded-[20px] border border-grey-50 bg-surface p-[22px] shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[#355ce4]"
+            className="flex min-h-44 min-w-0 flex-col justify-between gap-4 rounded-[20px] border border-grey-50 bg-surface p-[22px] shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-[#355ce4] dark:focus-visible:outline-[#7fa6ff]"
         >
             <div className="flex items-center justify-between gap-3">
                 <h2 className="truncate text-2xl font-bold leading-10 sm:text-[32px]">{batch.name}</h2>

@@ -29,7 +29,7 @@ export default function ManagerPicker({
                 Group Managers ({selected.length}/{MAX_MANAGERS})
             </legend>
             {error ? (
-                <p role="alert" className="text-sm text-red-600">
+                <p role="alert" className="text-sm text-red-600 dark:text-[#ff9ca0]">
                     {getApiErrorMessage(error, 'Could not load Group Managers.')}{' '}
                     <button type="button" onClick={reload} className="underline">
                         Retry

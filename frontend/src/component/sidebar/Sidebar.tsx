@@ -33,8 +33,8 @@ const MENU_ID = 'app-more-menu';
 const DESKTOP_QUERY = '(min-width: 1024px)';
 
 /** Shared greys (single source of truth): hover on pointer devices, pressed feedback on touch. */
-const HOVER_BG = 'hover:bg-[#EEEEEE] active:bg-[#E0E0E0]';
-const ACTIVE_BG = 'bg-[#E0E0E0]';
+const HOVER_BG = 'hover:bg-[#EEEEEE] dark:hover:bg-[#1a2130] active:bg-[#E0E0E0] dark:active:bg-[#232b3b]';
+const ACTIVE_BG = 'bg-[#E0E0E0] dark:bg-[#232b3b]';
 
 /** Exact-match routes where the sidebar is hidden. */
 const HIDDEN_EXACT: readonly string[] = ['/'];
@@ -477,9 +477,9 @@ export default function Sidebar() {
             <Logo />
           </Link>
 
-          <div className="flex items-center gap-1.5 font-inter text-sm font-medium leading-5 text-[#2563EB]">
+          <div className="flex items-center gap-1.5 font-inter text-sm font-medium leading-5 text-[#2563EB] dark:text-[#7fa6ff]">
             <span>Active</span>
-            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2563EB]" />
+            <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[#2563EB] dark:bg-[#7fa6ff]" />
           </div>
 
           <button
@@ -489,7 +489,7 @@ export default function Sidebar() {
             aria-haspopup="menu"
             aria-expanded={menuOpen}
             aria-controls={MENU_ID}
-            className={`${ICON_BUTTON.replace('rounded-md', 'rounded-full')} justify-self-end ${menuOpen ? 'bg-[#E0E0E0]' : ''}`}
+            className={`${ICON_BUTTON.replace('rounded-md', 'rounded-full')} justify-self-end ${menuOpen ? 'bg-[#E0E0E0] dark:bg-[#232b3b]' : ''}`}
           >
             <MoreIcon className="h-6 w-6" />
           </button>

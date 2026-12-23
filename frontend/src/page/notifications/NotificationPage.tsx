@@ -191,7 +191,7 @@ const YouAreAllCaughtUp = () => {
                         </div>
                     </div>
                 </div>
-                <p className="text-[#98A2B3] font-inter text-base font-medium leading-6">
+                <p className="text-[#98A2B3] dark:text-[#8f9cb2] font-inter text-base font-medium leading-6">
                     You are all caught up
                 </p>
             </div>
@@ -208,11 +208,11 @@ const FilterTab = ({
 }) => {
     return (
         <div className="flex justify-center md:justify-start">
-            <div className="relative mt-10 md:ml-10 grid w-fit grid-cols-2 rounded-xl bg-[#F1F3F6] p-2 md:text-[20px]">
+            <div className="relative mt-10 md:ml-10 grid w-fit grid-cols-2 rounded-xl bg-[#F1F3F6] dark:bg-[#1a2130] p-2 md:text-[20px]">
                 {/* Sliding white background pill */}
                 <div
                     aria-hidden="true"
-                    className={`pointer-events-none absolute top-2 bottom-2 left-2 w-[calc(50%-0.5rem)] rounded-xl bg-white shadow-xs transition-transform duration-500 ease-in-out ${activeTab ? "translate-x-0" : "translate-x-full"
+                    className={`pointer-events-none absolute top-2 bottom-2 left-2 w-[calc(50%-0.5rem)] rounded-xl bg-white dark:bg-[#232b3b] shadow-xs transition-transform duration-500 ease-in-out ${activeTab ? "translate-x-0" : "translate-x-full"
                         }`}
                 />
 
@@ -279,17 +279,17 @@ const NotificationRow = ({
             <div className="contents sm:flex sm:min-w-0 sm:flex-1 sm:flex-col sm:items-start sm:gap-3">
                 <div className="flex w-full min-w-0 flex-col items-start gap-1 sm:flex-row sm:gap-6">
                     <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <p className="wrap-break-word text-base leading-6 font-bold text-[#101828]">
+                        <p className="wrap-break-word text-base leading-6 font-bold text-[#101828] dark:text-[#e9eef9]">
                             {item.title}
                         </p>
-                        <p className="wrap-break-word text-sm leading-5 text-[#101828]">
+                        <p className="wrap-break-word text-sm leading-5 text-[#101828] dark:text-[#e9eef9]">
                             {item.message}
                         </p>
                     </div>
                     <time
                         dateTime={item.createdAt}
                         title={formatFullTime(item.createdAt)}
-                        className="shrink-0 text-xs leading-5 font-medium whitespace-nowrap text-[#475467] sm:w-24 sm:pt-0.5 sm:text-right sm:text-sm"
+                        className="shrink-0 text-xs leading-5 font-medium whitespace-nowrap text-[#475467] dark:text-[#b6c2d5] sm:w-24 sm:pt-0.5 sm:text-right sm:text-sm"
                     >
                         {formatCompactTime(item.createdAt)}
                     </time>
@@ -298,7 +298,7 @@ const NotificationRow = ({
                 {item.link && (
                     <Link
                         to={item.link}
-                        className="inline-flex w-fit cursor-pointer items-center justify-center rounded-lg bg-[#F1F3F6] px-4 py-2 text-sm leading-5 font-semibold text-[#101828] text-nowrap transition-colors hover:bg-[#E4E7EC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] sm:px-6 sm:py-3"
+                        className="inline-flex w-fit cursor-pointer items-center justify-center rounded-lg bg-[#F1F3F6] dark:bg-[#1a2130] px-4 py-2 text-sm leading-5 font-semibold text-[#101828] dark:text-[#e9eef9] text-nowrap transition-colors hover:bg-[#E4E7EC] dark:hover:bg-[#232b3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] dark:focus-visible:outline-[#e9eef9] sm:px-6 sm:py-3"
                     >
                         Open link
                     </Link>
@@ -312,7 +312,7 @@ const NotificationRow = ({
                         type="button"
                         disabled={busy}
                         onClick={() => onMarkRead(item.id)}
-                        className="cursor-pointer rounded-lg px-2 py-2 text-sm leading-5 font-semibold text-[#101828] text-nowrap transition-colors hover:text-[#475467] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] disabled:cursor-not-allowed disabled:opacity-50 sm:py-3"
+                        className="cursor-pointer rounded-lg px-2 py-2 text-sm leading-5 font-semibold text-[#101828] dark:text-[#e9eef9] text-nowrap transition-colors hover:text-[#475467] dark:hover:text-[#b6c2d5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] dark:focus-visible:outline-[#e9eef9] disabled:cursor-not-allowed disabled:opacity-50 sm:py-3"
                     >
                         Mark as read
                     </button>
@@ -322,7 +322,7 @@ const NotificationRow = ({
                     disabled={busy}
                     onClick={() => onDelete(item.id)}
                     aria-label={`Delete notification: ${item.title}`}
-                    className="cursor-pointer rounded-lg p-2 text-[#475467] transition-colors hover:bg-[#FEF3F2] hover:text-[#F04438] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="cursor-pointer rounded-lg p-2 text-[#475467] dark:text-[#b6c2d5] transition-colors hover:bg-[#FEF3F2] dark:hover:bg-[#33151a] hover:text-[#F04438] dark:hover:text-[#ff9ca0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] dark:focus-visible:outline-[#e9eef9] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     <TrashIcon />
                 </button>
@@ -343,8 +343,8 @@ const Pagination = ({
     onChange: (page: number) => void;
 }) => {
     const base =
-        "inline-flex h-10 cursor-pointer items-center justify-center rounded-lg text-sm leading-5 font-semibold text-[#101828] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] disabled:cursor-not-allowed disabled:opacity-50";
-    const navBtn = `${base} bg-[#F1F3F6] px-4 hover:bg-[#E4E7EC]`;
+        "inline-flex h-10 cursor-pointer items-center justify-center rounded-lg text-sm leading-5 font-semibold text-[#101828] dark:text-[#e9eef9] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] dark:focus-visible:outline-[#e9eef9] disabled:cursor-not-allowed disabled:opacity-50";
+    const navBtn = `${base} bg-[#F1F3F6] dark:bg-[#1a2130] px-4 hover:bg-[#E4E7EC] dark:hover:bg-[#232b3b]`;
 
     return (
         <nav aria-label="Notifications pagination" className="mt-8 flex items-center justify-center gap-2">
@@ -358,7 +358,7 @@ const Pagination = ({
             </button>
 
             {/* Mobile: compact indicator */}
-            <span className="px-2 text-sm font-medium text-[#475467] sm:hidden">
+            <span className="px-2 text-sm font-medium text-[#475467] dark:text-[#b6c2d5] sm:hidden">
                 {page} / {totalPages}
             </span>
 
@@ -373,13 +373,13 @@ const Pagination = ({
                                 aria-label={`Page ${item}`}
                                 aria-current={item === page ? "page" : undefined}
                                 onClick={() => item !== page && onChange(item)}
-                                className={`${base} min-w-10 px-2 ${item === page ? "bg-[#F1F3F6]" : "hover:bg-[#F1F3F6]"}`}
+                                className={`${base} min-w-10 px-2 ${item === page ? "bg-[#F1F3F6] dark:bg-[#1a2130]" : "hover:bg-[#F1F3F6] dark:hover:bg-[#1a2130]"}`}
                             >
                                 {item}
                             </button>
                         </li>
                     ) : (
-                        <li key={item} aria-hidden="true" className="px-1 text-[#98A2B3]">
+                        <li key={item} aria-hidden="true" className="px-1 text-[#98A2B3] dark:text-[#8f9cb2]">
                             …
                         </li>
                     )
@@ -590,21 +590,21 @@ const NotificationPage = () => {
                     ref={listTopRef}
                     aria-label="Notifications list"
                     aria-busy={loading}
-                    className="mx-4 mt-6 mb-10 w-auto max-w-[1030px] scroll-mt-6 rounded-3xl bg-white p-4 shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)] sm:p-6 md:mr-10 md:ml-[50px]"
+                    className="mx-4 mt-6 mb-10 w-auto max-w-[1030px] scroll-mt-6 rounded-3xl bg-white dark:bg-[#121826] p-4 shadow-[0.2px_0.2px_12px_0_rgba(0,0,0,0.02)] sm:p-6 md:mr-10 md:ml-[50px]"
                 >
                     {isInitialLoad ? (
-                        <div className="flex min-h-[320px] items-center justify-center text-sm font-medium text-[#98A2B3]">
+                        <div className="flex min-h-[320px] items-center justify-center text-sm font-medium text-[#98A2B3] dark:text-[#8f9cb2]">
                             Loading notifications...
                         </div>
                     ) : isInitialError ? (
                         <div className="flex min-h-[320px] flex-col items-center justify-center gap-4 text-center">
-                            <p className="text-base font-medium text-[#475467]">
+                            <p className="text-base font-medium text-[#475467] dark:text-[#b6c2d5]">
                                 Something went wrong while loading your notifications.
                             </p>
                             <button
                                 type="button"
                                 onClick={() => setRefreshKey((k) => k + 1)}
-                                className="cursor-pointer rounded-lg bg-[#F1F3F6] px-6 py-3 text-sm leading-5 font-semibold text-[#101828] transition-colors hover:bg-[#E4E7EC] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828]"
+                                className="cursor-pointer rounded-lg bg-[#F1F3F6] dark:bg-[#1a2130] px-6 py-3 text-sm leading-5 font-semibold text-[#101828] dark:text-[#e9eef9] transition-colors hover:bg-[#E4E7EC] dark:hover:bg-[#232b3b] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#101828] dark:focus-visible:outline-[#e9eef9]"
                             >
                                 Try again
                             </button>

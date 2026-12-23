@@ -160,7 +160,7 @@ const BatchHeader = ({ batch, total, viewerName }: { batch: BatchResponse; total
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:gap-10">
             <div className="flex flex-col gap-2">
                 <div className="flex items-center gap-4">
-                    <h1 className="font-inter text-2xl font-bold leading-8 text-[#101828] md:text-[32px] md:leading-10">{batch.name}</h1>
+                    <h1 className="font-inter text-2xl font-bold leading-8 text-[#101828] dark:text-[#e9eef9] md:text-[32px] md:leading-10">{batch.name}</h1>
                     <span className="flex items-center gap-1 font-inter text-sm font-medium" style={{ color: status.color }}>
                         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                             <circle cx="8" cy="8" r="3" fill={status.color} />
@@ -168,7 +168,7 @@ const BatchHeader = ({ batch, total, viewerName }: { batch: BatchResponse; total
                         {status.label}
                     </span>
                 </div>
-                <div className="flex flex-col gap-3 font-inter text-sm text-[#101828] md:flex-row md:flex-wrap md:items-center md:gap-6">
+                <div className="flex flex-col gap-3 font-inter text-sm text-[#101828] dark:text-[#e9eef9] md:flex-row md:flex-wrap md:items-center md:gap-6">
                     <span className="flex items-center gap-2">
                         <CalendarIcon />
                         {format(new Date(batch.startDate), "MMM d, yyyy")} - {format(new Date(batch.endDate), "MMM d, yyyy")} ({getDurationLabel(batch)})
@@ -184,9 +184,9 @@ const BatchHeader = ({ batch, total, viewerName }: { batch: BatchResponse; total
                 </div>
             </div>
 
-            <div className="flex w-fit items-center gap-4 rounded-2xl border border-[#F1F3F6] bg-white px-6 py-4 shadow-[0_0_12px_rgba(0,0,0,0.02)] md:px-8 md:py-[22px]">
-                <p className="font-inter text-lg font-semibold text-[#98A2B3] md:text-xl md:leading-7">Total requests</p>
-                <p className="font-jetBrainsMono text-[56px] font-bold leading-[74px] not-italic text-[#101828]">{total}</p>
+            <div className="flex w-fit items-center gap-4 rounded-2xl border border-[#F1F3F6] dark:border-[#2e384a] bg-white dark:bg-[#121826] px-6 py-4 shadow-[0_0_12px_rgba(0,0,0,0.02)] md:px-8 md:py-[22px]">
+                <p className="font-inter text-lg font-semibold text-[#98A2B3] dark:text-[#8f9cb2] md:text-xl md:leading-7">Total requests</p>
+                <p className="font-jetBrainsMono text-[56px] font-bold leading-[74px] not-italic text-[#101828] dark:text-[#e9eef9]">{total}</p>
             </div>
         </div>
     )
@@ -250,7 +250,7 @@ const DocTile = ({ doc, userId, onOpen }: { doc: InternDocument; userId: string;
                 type="button"
                 onClick={() => onOpen(doc)}
                 disabled={!doc.uploaded}
-                className="flex cursor-pointer items-center gap-1 whitespace-nowrap font-inter text-sm text-[#12B76A] disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex cursor-pointer items-center gap-1 whitespace-nowrap font-inter text-sm text-[#12B76A] dark:text-[#6ce9a6] disabled:cursor-not-allowed disabled:opacity-50"
             >
                 {doc.label}
                 {doc.verified && <CheckIcon />}
@@ -275,8 +275,8 @@ const RequestRow = ({ req, busy, onDecide, onOpen }: { req: InternRequest; busy:
                     {initials(req.name)}
                 </div>
                 <div className="flex min-w-0 flex-col gap-1">
-                    <p className="font-inter text-base font-semibold text-[#101828] md:text-lg">{req.name}</p>
-                    <p className="truncate font-inter text-sm font-medium text-[#101828] underline">{req.email}</p>
+                    <p className="font-inter text-base font-semibold text-[#101828] dark:text-[#e9eef9] md:text-lg">{req.name}</p>
+                    <p className="truncate font-inter text-sm font-medium text-[#101828] dark:text-[#e9eef9] underline">{req.email}</p>
                 </div>
             </div>
             <div className="flex items-center gap-8 md:gap-6">
@@ -308,31 +308,31 @@ const RequestRow = ({ req, busy, onDecide, onOpen }: { req: InternRequest; busy:
 const RowSkeleton = () => (
     <div className="flex animate-pulse flex-col gap-6 md:flex-row md:items-center md:gap-16">
         <div className="flex items-center gap-4 md:w-[315px]">
-            <div className="h-[100px] w-[100px] rounded-full bg-[#F1F3F6]" />
-            <div className="flex flex-col gap-2"><div className="h-4 w-32 rounded bg-[#F1F3F6]" /><div className="h-3 w-40 rounded bg-[#F1F3F6]" /></div>
+            <div className="h-[100px] w-[100px] rounded-full bg-[#F1F3F6] dark:bg-[#1a2130]" />
+            <div className="flex flex-col gap-2"><div className="h-4 w-32 rounded bg-[#F1F3F6] dark:bg-[#1a2130]" /><div className="h-3 w-40 rounded bg-[#F1F3F6] dark:bg-[#1a2130]" /></div>
         </div>
         <div className="grid flex-1 grid-cols-2 gap-4 md:grid-cols-4">
-            {[0, 1, 2, 3].map((i) => <div key={i} className="h-[200px] rounded-xl bg-[#F8F9FB]" />)}
+            {[0, 1, 2, 3].map((i) => <div key={i} className="h-[200px] rounded-xl bg-[#F8F9FB] dark:bg-[#151c28]" />)}
         </div>
     </div>
 )
 
 const Pagination = ({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) => {
     if (totalPages <= 1) return null
-    const btn = "min-w-9 cursor-pointer rounded-lg border border-[#F1F3F6] px-3 py-2 font-inter text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
+    const btn = "min-w-9 cursor-pointer rounded-lg border border-[#F1F3F6] dark:border-[#2e384a] px-3 py-2 font-inter text-sm font-medium disabled:cursor-not-allowed disabled:opacity-40"
     return (
         <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-            <button className={`${btn} text-[#101828]`} disabled={page === 1} onClick={() => onChange(page - 1)}>Prev</button>
+            <button className={`${btn} text-[#101828] dark:text-[#e9eef9]`} disabled={page === 1} onClick={() => onChange(page - 1)}>Prev</button>
             {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
                 <button
                     key={p}
                     onClick={() => onChange(p)}
-                    className={`${btn} ${p === page ? "border-[#2563EB] bg-[#2563EB] text-white" : "text-[#101828]"}`}
+                    className={`${btn} ${p === page ? "border-[#2563EB] bg-[#2563EB] text-white" : "text-[#101828] dark:text-[#e9eef9]"}`}
                 >
                     {p}
                 </button>
             ))}
-            <button className={`${btn} text-[#101828]`} disabled={page === totalPages} onClick={() => onChange(page + 1)}>Next</button>
+            <button className={`${btn} text-[#101828] dark:text-[#e9eef9]`} disabled={page === totalPages} onClick={() => onChange(page + 1)}>Next</button>
         </div>
     )
 }
@@ -554,7 +554,7 @@ const VerificationScreen = ({ batchId }: { batchId: string }) => {
                 <button
                     type="button"
                     onClick={() => navigate("/hr/verification")}
-                    className="flex w-fit cursor-pointer items-center gap-1.5 font-inter text-sm font-semibold text-[#2563EB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
+                    className="flex w-fit cursor-pointer items-center gap-1.5 font-inter text-sm font-semibold text-[#2563EB] dark:text-[#7fa6ff] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35 dark:focus-visible:ring-[#7fa6ff]/35"
                 >
                     <BackIcon />
                     All batches
@@ -562,13 +562,13 @@ const VerificationScreen = ({ batchId }: { batchId: string }) => {
 
                 {batchDetails && <BatchHeader batch={batchDetails} total={total} viewerName={viewerName} />}
 
-                {error && <p className="rounded-lg bg-[#FEF3F2] px-4 py-3 font-inter text-sm text-[#F04438]">{error}</p>}
+                {error && <p className="rounded-lg bg-[#FEF3F2] dark:bg-[#33151a] px-4 py-3 font-inter text-sm text-[#F04438] dark:text-[#ff9ca0]">{error}</p>}
 
-                <div className="flex flex-col gap-6 rounded-xl bg-white p-4 shadow-[0_0_12px_rgba(0,0,0,0.02)] md:px-16 md:py-6">
+                <div className="flex flex-col gap-6 rounded-xl bg-white dark:bg-[#121826] p-4 shadow-[0_0_12px_rgba(0,0,0,0.02)] md:px-16 md:py-6">
                     {loading ? (
                         Array.from({ length: 3 }, (_, i) => <RowSkeleton key={i} />)
                     ) : requests.length === 0 ? (
-                        <p className="py-16 text-center font-inter text-sm text-[#98A2B3]">No pending requests</p>
+                        <p className="py-16 text-center font-inter text-sm text-[#98A2B3] dark:text-[#8f9cb2]">No pending requests</p>
                     ) : (
                         requests.map((r) => (
                             <RequestRow
@@ -608,7 +608,7 @@ const VerificationScreen = ({ batchId }: { batchId: string }) => {
                             rows={3}
                             autoFocus
                             placeholder="Required — e.g. The Aadhaar scan is blurry"
-                            className="mt-3 w-full resize-none rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 font-inter text-sm text-[#101828] outline-none focus:border-[#2563EB] dark:border-[#2e384a] dark:bg-[#151c28] dark:text-[#e9eef9] dark:placeholder:text-[#78859b]"
+                            className="mt-3 w-full resize-none rounded-lg border border-[#D0D5DD] bg-white px-3 py-2 font-inter text-sm text-[#101828] outline-none focus:border-[#2563EB] dark:focus:border-[#7fa6ff] dark:border-[#2e384a] dark:bg-[#151c28] dark:text-[#e9eef9] dark:placeholder:text-[#78859b]"
                         />
                         <p className="mt-1 text-right font-inter text-xs text-[#98A2B3] dark:text-[#78859b]">
                             {rejectReason.trim().length}/500
@@ -755,28 +755,28 @@ const BatchPicker = () => {
             <VerificationChrome />
             <div className="flex flex-col gap-6 px-4 py-6 md:px-8">
                 <div className="flex flex-col gap-1">
-                    <h1 className="font-inter text-2xl font-bold leading-8 text-[#101828] md:text-[32px] md:leading-10">
+                    <h1 className="font-inter text-2xl font-bold leading-8 text-[#101828] dark:text-[#e9eef9] md:text-[32px] md:leading-10">
                         Verification
                     </h1>
-                    <p className="font-inter text-sm text-[#667085]">
+                    <p className="font-inter text-sm text-[#667085] dark:text-[#a3b0c7]">
                         Select a batch to review its pending document requests.
                     </p>
                 </div>
 
                 {error && (
-                    <p className="rounded-lg bg-[#FEF3F2] px-4 py-3 font-inter text-sm text-[#F04438]">{error}</p>
+                    <p className="rounded-lg bg-[#FEF3F2] dark:bg-[#33151a] px-4 py-3 font-inter text-sm text-[#F04438] dark:text-[#ff9ca0]">{error}</p>
                 )}
 
                 {loading ? (
                     <div className="flex flex-col gap-4">
                         {Array.from({ length: 3 }, (_, i) => (
-                            <div key={i} className="h-28 animate-pulse rounded-xl bg-white shadow-[0_0_12px_rgba(0,0,0,0.02)]" />
+                            <div key={i} className="h-28 animate-pulse rounded-xl bg-white dark:bg-[#121826] shadow-[0_0_12px_rgba(0,0,0,0.02)]" />
                         ))}
                     </div>
                 ) : batches.length === 0 ? (
-                    <div className="rounded-xl bg-white p-10 text-center shadow-[0_0_12px_rgba(0,0,0,0.02)]">
-                        <p className="font-inter text-base font-semibold text-[#101828]">No batches yet</p>
-                        <p className="mt-1 font-inter text-sm text-[#98A2B3]">
+                    <div className="rounded-xl bg-white dark:bg-[#121826] p-10 text-center shadow-[0_0_12px_rgba(0,0,0,0.02)]">
+                        <p className="font-inter text-base font-semibold text-[#101828] dark:text-[#e9eef9]">No batches yet</p>
+                        <p className="mt-1 font-inter text-sm text-[#98A2B3] dark:text-[#8f9cb2]">
                             Batches you are assigned to will appear here.
                         </p>
                     </div>
@@ -790,10 +790,10 @@ const BatchPicker = () => {
                                         key={batch.id}
                                         type="button"
                                         onClick={() => navigate(`/hr/verification/${batch.id}`)}
-                                        className="flex cursor-pointer flex-col gap-3 rounded-xl border border-[#F1F3F6] bg-white p-5 text-left shadow-[0_0_12px_rgba(0,0,0,0.02)] transition-shadow hover:shadow-[0_0_16px_rgba(37,99,235,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
+                                        className="flex cursor-pointer flex-col gap-3 rounded-xl border border-[#F1F3F6] dark:border-[#2e384a] bg-white dark:bg-[#121826] p-5 text-left shadow-[0_0_12px_rgba(0,0,0,0.02)] transition-shadow hover:shadow-[0_0_16px_rgba(37,99,235,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35 dark:focus-visible:ring-[#7fa6ff]/35"
                                     >
                                         <div className="flex items-start justify-between gap-3">
-                                            <p className="min-w-0 truncate font-inter text-base font-semibold text-[#101828]">
+                                            <p className="min-w-0 truncate font-inter text-base font-semibold text-[#101828] dark:text-[#e9eef9]">
                                                 {batch.name}
                                             </p>
                                             <span
@@ -809,13 +809,13 @@ const BatchPicker = () => {
                                             </span>
                                         </div>
 
-                                        <p className="flex items-center gap-2 font-inter text-sm text-[#667085]">
+                                        <p className="flex items-center gap-2 font-inter text-sm text-[#667085] dark:text-[#a3b0c7]">
                                             <CalendarIcon />
                                             {format(new Date(batch.startDate), "MMM d, yyyy")} -{" "}
                                             {format(new Date(batch.endDate), "MMM d, yyyy")} ({getDurationLabel(batch)})
                                         </p>
 
-                                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-inter text-sm text-[#667085]">
+                                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-inter text-sm text-[#667085] dark:text-[#a3b0c7]">
                                             <span className="flex items-center gap-2">
                                                 <ClockIcon />
                                                 {getCountdownLabel(batch)}
@@ -827,7 +827,7 @@ const BatchPicker = () => {
                                             </span>
                                         </div>
 
-                                        <span className="font-inter text-sm font-semibold text-[#2563EB]">
+                                        <span className="font-inter text-sm font-semibold text-[#2563EB] dark:text-[#7fa6ff]">
                                             Open verification →
                                         </span>
                                     </button>
@@ -836,7 +836,7 @@ const BatchPicker = () => {
                         </div>
 
                         {total > batches.length && (
-                            <p className="font-inter text-xs text-[#98A2B3]">
+                            <p className="font-inter text-xs text-[#98A2B3] dark:text-[#8f9cb2]">
                                 Showing the first {batches.length} of {total} batches.
                             </p>
                         )}
