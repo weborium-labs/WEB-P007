@@ -37,8 +37,8 @@ const STATUS_TEXT: Record<string, string> = {
 type NoticeTone = 'info' | 'warning' | 'muted';
 
 const NOTICE_STYLES: Record<NoticeTone, string> = {
-  info: 'border-green-200 bg-green-50 text-green-800',
-  warning: 'border-amber-200 bg-amber-50 text-amber-800',
+  info: 'border-green-200 dark:border-[#1c4b34] bg-green-50 dark:bg-[#0f2a1e] text-green-800 dark:text-[#6ce9a6]',
+  warning: 'border-amber-200 dark:border-[#6b4e14] bg-amber-50 dark:bg-[#33240c] text-amber-800 dark:text-[#f0b457]',
   muted: 'border-grey-50 bg-grey-50/40 text-ink-700',
 };
 
@@ -358,7 +358,7 @@ export default function OnboardingCard() {
             ) : (
               <>
                 {docsError && (
-                  <p role="alert" className="text-sm leading-5 text-red-600">
+                  <p role="alert" className="text-sm leading-5 text-red-600 dark:text-[#ff9ca0]">
                     {docsError}
                   </p>
                 )}
