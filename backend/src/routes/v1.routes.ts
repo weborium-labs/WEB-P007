@@ -8,6 +8,8 @@ import adminRoutes from './admin.routes.js';
 import internRoutes from './intern.routes.js';
 import documentRoutes from './document.routes.js';
 import notificationRoutes from './notification.routes.js';
+import taskRoutes from './task.routes.js';
+
 
 const router: Router = Router();
 
@@ -28,5 +30,7 @@ router.use('/admin', adminRoutes);
 router.use('/documents', documentRoutes);
 
 router.use('/notifications', notificationRoutes);
+
+router.use('/tasks', taskRoutes);
 
 export default router;

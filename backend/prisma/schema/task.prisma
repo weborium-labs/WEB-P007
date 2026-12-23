@@ -32,7 +32,7 @@ model TaskAssignment {
   taskId          String
   internId        String
   status          TaskStatus @default(PENDING)
-  submissionFiles String[]   // URLs of files uploaded by the intern
+  submissionFiles String[]   // URLs/keys of files uploaded by the intern
   repoUrl         String?    // GitHub/GitLab link
   liveUrl         String?    // Deployed project link
   score           Float?     // Performance score given by manager/HR

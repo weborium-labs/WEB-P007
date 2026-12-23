@@ -5,21 +5,21 @@ import { ApiError } from '../utils/ApiError.js';
 
 
 export const authorize = (...allowedRoles: Role[]): RequestHandler => {
-  if (allowedRoles.length === 0) {
-    throw new Error('authorize() requires at least one role.');
+if (allowedRoles.length === 0) {
+  throw new Error('authorize() requires at least one role.');
+}
+
+const allowed = new Set<Role>(allowedRoles);
+
+return (req, _res, next) => {
+  if (!req.auth) {
+    return next(new ApiError(401, 'Authentication required.'));
   }
 
-  const allowed = new Set<Role>(allowedRoles);
+  if (!allowed.has(req.auth.role)) {
+    return next(new ApiError(403, 'You do not have permission to perform this action.'));
+  }
 
-  return (req, _res, next) => {
-    if (!req.auth) {
-      return next(new ApiError(401, 'Authentication required.'));
-    }
-
-    if (!allowed.has(req.auth.role)) {
-      return next(new ApiError(403, 'You do not have permission to perform this action.'));
-    }
-
-    return next();
-  };
+  return next();
+};
 };
