@@ -78,11 +78,32 @@ export default function UsersPage() {
     [searchParams, setSearchParams],
   );
 
+  // Adopt an external change of `q` (back/forward, deep link) into the box.
+  //
+  // This must run on *every* `q` change. The previous guard also required `q`
+  // to differ from the debounced input, so `lastSyncedQ` stayed stale forever
+  // after the first search — the block and the effect below then "corrected"
+  // each other alternately: box cleared → URL cleared → box refilled with the
+  // stale query → URL refilled → box cleared … looping the query and a
+  // `GET /admin/users` on every debounce tick.
+  const [lastSyncedQ, setLastSyncedQ] = useState(state.q);
+  if (state.q !== lastSyncedQ) {
+    setLastSyncedQ(state.q);
+    // Follow the URL only when the box does not already hold that query, so
+    // an in-flight keystroke is never clobbered by our own write coming back.
+    if (state.q !== searchInput.trim()) setSearchInput(state.q);
+  }
+
+  // Push the box to the URL only once the debounce has caught up with it.
+  // Right after an adoption `searchInput` leads `debouncedSearch`, and
+  // writing that lagging value would delete the query just restored.
+  const isDebounceSettled = debouncedSearch === searchInput;
   useEffect(() => {
+    if (!isDebounceSettled) return;
     const trimmed = debouncedSearch.trim();
     if (trimmed === state.q) return;
     updateParams({ q: trimmed || undefined });
-  }, [debouncedSearch, state.q, updateParams]);
+  }, [isDebounceSettled, debouncedSearch, state.q, updateParams]);
 
   const params = useMemo<ListUsersParams>(
     () => ({

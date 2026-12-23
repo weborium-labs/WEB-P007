@@ -1,6 +1,7 @@
 import { Router } from 'express';
 
 import {
+    createBulkNotifications,
     createNotification,
     deleteNotification,
     getNotification,
@@ -16,11 +17,13 @@ import { authorize } from '../middlewares/authorize.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 
 import {
+    createBulkNotificationSchema,
     createNotificationSchema,
     listNotificationsQuerySchema,
     notificationIdParamSchema,
     updateNotificationSchema,
 } from '../validators/notification.validator.js';
+
 
 const router: Router = Router();
 
@@ -43,6 +46,14 @@ router.post(
     authorize(Role.HR, Role.GPM, Role.ADMIN),
     validate({ body: createNotificationSchema }),
     createNotification,
+);
+
+// Create notifications for an entire batch or team.
+router.post(
+    '/bulk',
+    authorize(Role.HR, Role.GPM, Role.ADMIN),
+    validate({ body: createBulkNotificationSchema }),
+    createBulkNotifications,
 );
 
 // Get one notification belonging to the authenticated user.

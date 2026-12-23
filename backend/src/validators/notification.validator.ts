@@ -121,3 +121,33 @@ export type UpdateNotificationInput = z.infer<
 export type ListNotificationsQuery = z.infer<
     typeof listNotificationsQuerySchema
 >;
+
+export const createBulkNotificationSchema = z.strictObject({
+    audience: z.discriminatedUnion('type', [
+        z.strictObject({
+            type: z.literal('BATCH'),
+            batchId: uuid('Batch ID')
+        }),
+
+        z.strictObject({
+            type: z.literal('TEAM'),
+            teamId: uuid('Team ID')
+        }),
+
+        // One recipient, scoped exactly like the batch/team audiences: the
+        // user must sit inside a batch (and optionally a team) the actor may
+        // notify. An HR can reach a user with no team as long as the batch
+        // itself is in their scope.
+        z.strictObject({
+            type: z.literal('USER'),
+            userId: uuid('User ID')
+        })
+    ]),
+
+    title: titleSchema,
+    message: messageSchema,
+    link: linkSchema
+});
+
+export type CreateBulkNotificationInput = z.infer<
+    typeof createBulkNotificationSchema>;

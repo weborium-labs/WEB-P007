@@ -2,7 +2,7 @@ import { Role, type Prisma } from '../generated/prisma/client.js';
 import { prisma } from '../lib/prisma.js';
 import { BATCH_AUDIT, BATCH_ENTITY } from '../constants/batch.constants.js';
 import type { AuthContext } from '../types/express.js';
-import type { CreateBatchInput, ListBatchesQuery, UpdateBatchInput } from '../validators/batch.validator.js';
+import type { CreateBatchInput, ListBatchesQuery, ListHrCandidatesQuery, UpdateBatchInput } from '../validators/batch.validator.js';
 import { ApiError } from '../utils/ApiError.js';
 import { checkBatchDateRange, istEndOfDay, istStartOfDay, toIstDay } from '../utils/date.js';
 import { recordAudit } from './audit.service.js';
@@ -414,6 +414,70 @@ export async function setBatchHr(actor: Actor, batchId: string, hrIds: string[])
 
     return toStaffView(updated, new Date());
   });
+}
+
+/**
+ * GET /batch/hr-candidates — active HR users whose username or email
+ * matches the search, for the owner-assignment type-ahead. Only fields the
+ * assignment UI already displays (id, username, email) leave the server, and
+ * only for ADMIN/HR callers (route-level `authorize`).
+ */
+export async function listHrCandidates(query: ListHrCandidatesQuery) {
+  const { search, limit } = query;
+
+  const users = await prisma.user.findMany({
+    where: {
+      activeStatus: true,
+      role: Role.HR,
+      ...(search
+        ? {
+            OR: [
+              { username: { contains: search, mode: 'insensitive' as const } },
+              { email: { contains: search, mode: 'insensitive' as const } },
+            ],
+          }
+        : {}),
+    },
+    select: { id: true, username: true, email: true },
+    orderBy: { username: 'asc' },
+    take: limit,
+  });
+
+  return { users };
+}
+
+/**
+ * GET /batch/:batchId/interns — every user linked to the batch, whether or
+ * not they have been placed in a team. `GET /teams?batchId=` only carries
+ * placed interns, so the details view needs this to show the rest too. Only
+ * the fields the UI renders leave the server (id, username, email + team
+ * names); returns `null` for an unknown batch so the controller can 404.
+ */
+export async function listBatchInterns(batchId: string) {
+  const batch = await prisma.batch.findUnique({
+    where: { id: batchId },
+    select: { id: true },
+  });
+
+  if (!batch) return null;
+
+  const interns = await prisma.user.findMany({
+    where: { batchId },
+    select: {
+      id: true,
+      username: true,
+      email: true,
+      internTeams: {
+        select: { id: true, name: true },
+        orderBy: { name: 'asc' as const },
+      },
+    },
+    orderBy: { username: 'asc' },
+  });
+
+  return {
+    interns: interns.map(({ internTeams, ...intern }) => ({ ...intern, teams: internTeams })),
+  };
 }
 
 export async function archiveBatch(actor: Actor, batchId: string) {

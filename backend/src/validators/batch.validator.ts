@@ -124,6 +124,17 @@ export const assignBatchHrSchema = z.strictObject({
   hrIds: hrIdList,
 });
 
+/** GET /batch/hr-candidates — type-ahead search over active HR users. */
+export const hrCandidatesQuerySchema = z.object({
+  search: z
+    .string()
+    .trim()
+    .min(1, { error: 'Search must be at least 1 character.' })
+    .max(100, { error: 'Search must be at most 100 characters.' })
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(10),
+});
+
 /** GET /batch — query string (unknown keys are stripped, not rejected). */
 export const listBatchesQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -145,3 +156,4 @@ export type CreateBatchInput = z.infer<typeof createBatchSchema>;
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
 export type AssignBatchHrInput = z.infer<typeof assignBatchHrSchema>;
 export type ListBatchesQuery = z.infer<typeof listBatchesQuerySchema>;
+export type ListHrCandidatesQuery = z.infer<typeof hrCandidatesQuerySchema>;

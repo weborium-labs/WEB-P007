@@ -8,6 +8,8 @@ import {
   getBatchCode,
   getBatchIdFromUserId,
   listBatches,
+  listBatchInterns,
+  listHrCandidates,
   restoreBatch,
   setBatchHr,
   updateBatch,
@@ -20,6 +22,7 @@ import {
   assignBatchHrSchema,
   batchIdParamSchema,
   createBatchSchema,
+  hrCandidatesQuerySchema,
   listBatchesQuerySchema,
   updateBatchSchema,
 } from '../validators/batch.validator.js';
@@ -30,7 +33,27 @@ router.use(authenticate);
 
 router.get('/', validate({ query: listBatchesQuerySchema }), listBatches);
 
+// Type-ahead source for the HR-owner assignment UI. Must be registered
+// before `/:batchId`, otherwise `hr-candidates` would be parsed as a batch id.
+router.get(
+  '/hr-candidates',
+  authorize(Role.ADMIN, Role.HR),
+  validate({ query: hrCandidatesQuerySchema }),
+  listHrCandidates,
+);
+
 router.get('/:batchId', validate({ params: batchIdParamSchema }), getBatch);
+
+// Every intern of a batch — placed in a team or not — for the details view.
+// Two segments, so it cannot collide with `/:batchId`; registered up here
+// with the other fixed paths for readability. ADMIN+HR, mirroring the page.
+router.get(
+  '/:batchId/interns',
+  authorize(Role.ADMIN, Role.HR),
+  validate({ params: batchIdParamSchema }),
+  listBatchInterns,
+);
+
 router.get('/get-by-id/:batchId', validate({ params: batchIdParamSchema }), getBatchById);
 
 router.post('/', authorize(Role.ADMIN, Role.HR), validate({ body: createBatchSchema }), createBatch);

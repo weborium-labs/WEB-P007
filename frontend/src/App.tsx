@@ -25,8 +25,13 @@ import OnboardingCard from './component/onboarding/OnboardingCard';
 import { ToastProvider } from './context/ToastContext';
 import LogoutPage from './page/LogoutPage';
 import HrVerification from './page/dashboards/hr/HrVerification';
+import SendNotificationPage from './page/dashboards/hr/SendNotificationPage';
 import NotificationPage from './page/notifications/NotificationPage';
 import NotificationStreamBridge from './component/notification/NotificationStreamBridge';
+import BatchManagementPage from './page/batch-management/BatchManagementPage';
+import BatchDetailsPage from './page/batch-management/BatchDetailsPage';
+import CohortPage from './page/cohort/CohortPage';
+import CohortDetailPage from './page/cohort/CohortDetailPage';
 
 function AppLayout() {
   return (
@@ -124,10 +129,25 @@ export default function App() {
                   <Route path="/gpm/dashboard" element={<GroupManagerDashboard />} />
                   <Route path="/hr/dashboard" element={<HrDashboard />} />
                   <Route path='/hr/verification' element={<HrVerification />} />
+                  {/* First the HR's batch list; a batch id opens that batch's queue. */}
+                  <Route path='/hr/verification/:batchId' element={<HrVerification />} />
                   <Route element={<RequireRole roles={['ADMIN']} />}>
                     <Route path="/admin/dashboard" element={<AdminDashboard />} />
                     <Route path="/admin/users" element={<UsersPage />} />
                     <Route path="/admin/users/:userId" element={<UserDetailPage />} />
+                    {/* Same composer as /hr/notify, unscoped: admins see every
+                        batch (archived included) and every team on the server. */}
+                    <Route path="/admin/notify" element={<SendNotificationPage scope="all" />} />
+                  </Route>
+                  {/* Batch mutations are authorize(ADMIN, HR) on the server. */}
+                  <Route element={<RequireRole roles={['ADMIN', 'HR']} />}>
+                    <Route path='/cohort' element={<CohortPage />} />
+                    <Route path="/cohort/:batchId" element={<CohortDetailPage />} />
+                    <Route path="/batches" element={<BatchManagementPage />} />
+                    <Route path="/batches/:batchId" element={<BatchDetailsPage />} />
+                    {/* Notifications are authorize(HR, GPM, ADMIN) on the server;
+                        the composer is built around the HR batch scope. */}
+                    <Route path="/hr/notify" element={<SendNotificationPage />} />
                   </Route>
                   <Route path="/profile" element={<ProfilePage />} />
                 </Route>

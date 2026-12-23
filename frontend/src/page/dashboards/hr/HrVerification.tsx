@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { differenceInCalendarDays, format, intervalToDuration, isFuture, isPast } from "date-fns"
 import { getBatchOverview, getDocumentViewUrl, getVerificationRequests, submitDocumentDecision } from "../../../services/verification.service"
-import { getProfile } from "../../../services/profile.service"
-import { getApiErrorMessage } from "../../../services/onboarding.service"
+import { getBatches } from "../../../services/batch.service"
+import { getApiErrorMessage, getApiErrorStatus } from "../../../services/onboarding.service"
 import { useToast } from "../../../context/ToastContext"
 import TopBar from "../../../component/intern-dashboard/Topbar"
 import { INTERNSHIP_OPTIONS } from "../../../data/intern-dashboard.data"
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useParams } from "react-router-dom"
 import { logout } from "../../../services/auth.service"
 import { useAuthStore } from "../../../store/auth.store"
 import type { DocType } from "../../../types/types"
+import type { BatchStaffView } from "../../../types/batch.types"
 import Salutation from "../../../component/intern-dashboard/Salutation"
 
 /* ----------------------------- Types ----------------------------- */
@@ -336,9 +337,58 @@ const Pagination = ({ page, totalPages, onChange }: { page: number; totalPages: 
     )
 }
 
+/* ----------------------------- Page chrome ----------------------------- */
+
+const BackIcon = () => <Icon d="M15 18L9 12L15 6" size={16} sw={1.5} />
+
+/**
+ * Greeting + profile/logout bar shared by both layers of the verification
+ * flow (batch list and batch queue), so the two screens are visually one
+ * page.
+ */
+const VerificationChrome = () => {
+    const navigate = useNavigate()
+    const clearAuth = useAuthStore((s) => s.clearAuth)
+    const viewerName = useAuthStore((s) => s.user?.username)
+    const [isLoggingOut, setIsLoggingOut] = useState(false)
+
+    const handleLogout = async () => {
+        if (isLoggingOut) return
+        setIsLoggingOut(true)
+
+        try {
+            await logout()
+        } catch {
+            // The local session is cleared below even when the request fails.
+        } finally {
+            clearAuth()
+        }
+
+        navigate('/auth/login', { replace: true })
+    }
+
+    return (
+        <header className="mx-4 mt-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 md:mx-10 md:ml-[50px]">
+            <Salutation name={viewerName ?? "friend"} />
+            <TopBar
+                options={INTERNSHIP_OPTIONS}
+                userInitials={initials(viewerName ?? "friend")}
+                status="Active"
+                onViewProfile={() => navigate('/profile')}
+                onLogout={handleLogout}
+            />
+        </header>
+    )
+}
+
 /* ------------------------------ Page ------------------------------ */
 
-const HrVerification = () => {
+/**
+ * Second layer: the verification queue of ONE batch, addressed by the route
+ * (`/hr/verification/:batchId`) so a refresh, back button or shared link
+ * lands on the same batch instead of falling back to the HR's own.
+ */
+const VerificationScreen = ({ batchId }: { batchId: string }) => {
     const [batchDetails, setBatchDetails] = useState<BatchResponse | null>(null)
     const [requests, setRequests] = useState<InternRequest[]>([])
     const [page, setPage] = useState(1)
@@ -351,27 +401,32 @@ const HrVerification = () => {
     const [preview, setPreview] = useState<PreviewTarget | null>(null)
     // Object URL of the file loaded into the preview modal (blob, same-origin).
     const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-    const [isLoggingOut, setIsLoggingOut] = useState(false);
-    const clearAuth = useAuthStore((s) => s.clearAuth);
     const viewerName = useAuthStore((s) => s.user?.username);
     const { addToast } = useToast();
+    const navigate = useNavigate();
 
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
     useEffect(() => {
-        // Fresh profile for the batch id (the store copy can go stale if an
-        // admin reassigns the HR mid-session), then the scoped batch view
-        // that carries the HR owners + member counts for the header.
+        // The batch comes from the route (`/hr/verification/:batchId`), so a
+        // refresh, the back button or a shared link all land on the same
+        // screen. The wrapper keys this component by batch id, so switching
+        // batches remounts it: queue, pagination and loading state start
+        // fresh with the batch instead of leaking the previous one's.
         let cancelled = false
-        getProfile()
-            .then((profile) => {
-                if (!profile.batchId) throw new Error("No batch assigned to this account.")
-                return getBatchOverview(profile.batchId)
-            })
+        getBatchOverview(batchId)
             .then((batch) => { if (!cancelled) setBatchDetails(batch) })
-            .catch(() => { if (!cancelled) setError("Failed to load batch details") })
+            .catch((err) => {
+                if (cancelled) return
+                setLoading(false)
+                setError(
+                    getApiErrorStatus(err) === 404
+                        ? "Batch not found — it may be archived, or you may not have access to it."
+                        : "Failed to load batch details",
+                )
+            })
         return () => { cancelled = true }
-    }, [])
+    }, [batchId])
 
     const loadRequests = useCallback(async () => {
         if (!batchDetails) return
@@ -492,40 +547,19 @@ const HrVerification = () => {
         }
     }
 
-    const navigate = useNavigate();
-
-    const handleViewProfile = () => {
-        navigate('/profile');
-    };
-
-    const handleLogout = async () => {
-        if (isLoggingOut) return;
-        setIsLoggingOut(true);
-
-        try {
-            await logout();
-        } catch {
-            // The local session is cleared below even when the request fails.
-        } finally {
-            clearAuth();
-        }
-
-        navigate('/auth/login', { replace: true });
-    };
-
     return (
         <div>
-            <header className="mx-4 mt-8 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 md:mx-10 md:ml-[50px]">
-                <Salutation name={viewerName ?? "friend"} />
-                <TopBar
-                    options={INTERNSHIP_OPTIONS}
-                    userInitials={initials(viewerName ?? "friend")}
-                    status="Active"
-                    onViewProfile={handleViewProfile}
-                    onLogout={handleLogout}
-                />
-            </header>
+            <VerificationChrome />
             <div className="flex flex-col gap-6 px-4 py-6 md:px-8">
+                <button
+                    type="button"
+                    onClick={() => navigate("/hr/verification")}
+                    className="flex w-fit cursor-pointer items-center gap-1.5 font-inter text-sm font-semibold text-[#2563EB] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
+                >
+                    <BackIcon />
+                    All batches
+                </button>
+
                 {batchDetails && <BatchHeader batch={batchDetails} total={total} viewerName={viewerName} />}
 
                 {error && <p className="rounded-lg bg-[#FEF3F2] px-4 py-3 font-inter text-sm text-[#F04438]">{error}</p>}
@@ -685,6 +719,146 @@ const HrVerification = () => {
             )}
         </div>
     )
+}
+
+/* ---------------------------- Batch list ---------------------------- */
+
+/**
+ * First layer of `/hr/verification`: every batch the signed-in HR is
+ * assigned to. The server scopes `GET /batch` for HR to batches they own or
+ * belong to, so this list is exactly what they may verify — nothing is
+ * filtered client-side. Picking a card deep-links into that batch's screen.
+ */
+const BatchPicker = () => {
+    const navigate = useNavigate()
+    const [batches, setBatches] = useState<BatchStaffView[]>([])
+    const [total, setTotal] = useState(0)
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+
+    useEffect(() => {
+        let cancelled = false
+        getBatches({ page: 1, limit: 100, archived: "exclude", sortBy: "startDate", order: "desc" })
+            .then((res) => {
+                if (cancelled) return
+                setBatches(res.items)
+                setTotal(res.meta.total)
+                setError(null)
+            })
+            .catch(() => { if (!cancelled) setError("Failed to load your batches") })
+            .finally(() => { if (!cancelled) setLoading(false) })
+        return () => { cancelled = true }
+    }, [])
+
+    return (
+        <div>
+            <VerificationChrome />
+            <div className="flex flex-col gap-6 px-4 py-6 md:px-8">
+                <div className="flex flex-col gap-1">
+                    <h1 className="font-inter text-2xl font-bold leading-8 text-[#101828] md:text-[32px] md:leading-10">
+                        Verification
+                    </h1>
+                    <p className="font-inter text-sm text-[#667085]">
+                        Select a batch to review its pending document requests.
+                    </p>
+                </div>
+
+                {error && (
+                    <p className="rounded-lg bg-[#FEF3F2] px-4 py-3 font-inter text-sm text-[#F04438]">{error}</p>
+                )}
+
+                {loading ? (
+                    <div className="flex flex-col gap-4">
+                        {Array.from({ length: 3 }, (_, i) => (
+                            <div key={i} className="h-28 animate-pulse rounded-xl bg-white shadow-[0_0_12px_rgba(0,0,0,0.02)]" />
+                        ))}
+                    </div>
+                ) : batches.length === 0 ? (
+                    <div className="rounded-xl bg-white p-10 text-center shadow-[0_0_12px_rgba(0,0,0,0.02)]">
+                        <p className="font-inter text-base font-semibold text-[#101828]">No batches yet</p>
+                        <p className="mt-1 font-inter text-sm text-[#98A2B3]">
+                            Batches you are assigned to will appear here.
+                        </p>
+                    </div>
+                ) : (
+                    <>
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                            {batches.map((batch) => {
+                                const status = getStatus(batch)
+                                return (
+                                    <button
+                                        key={batch.id}
+                                        type="button"
+                                        onClick={() => navigate(`/hr/verification/${batch.id}`)}
+                                        className="flex cursor-pointer flex-col gap-3 rounded-xl border border-[#F1F3F6] bg-white p-5 text-left shadow-[0_0_12px_rgba(0,0,0,0.02)] transition-shadow hover:shadow-[0_0_16px_rgba(37,99,235,0.12)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/35"
+                                    >
+                                        <div className="flex items-start justify-between gap-3">
+                                            <p className="min-w-0 truncate font-inter text-base font-semibold text-[#101828]">
+                                                {batch.name}
+                                            </p>
+                                            <span
+                                                className="flex shrink-0 items-center gap-1.5 font-inter text-xs font-medium"
+                                                style={{ color: status.color }}
+                                            >
+                                                <span
+                                                    aria-hidden="true"
+                                                    className="size-2 rounded-full"
+                                                    style={{ backgroundColor: status.color }}
+                                                />
+                                                {status.label}
+                                            </span>
+                                        </div>
+
+                                        <p className="flex items-center gap-2 font-inter text-sm text-[#667085]">
+                                            <CalendarIcon />
+                                            {format(new Date(batch.startDate), "MMM d, yyyy")} -{" "}
+                                            {format(new Date(batch.endDate), "MMM d, yyyy")} ({getDurationLabel(batch)})
+                                        </p>
+
+                                        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 font-inter text-sm text-[#667085]">
+                                            <span className="flex items-center gap-2">
+                                                <ClockIcon />
+                                                {getCountdownLabel(batch)}
+                                            </span>
+                                            <span className="flex items-center gap-2">
+                                                <UsersIcon />
+                                                {batch.counts?.interns ?? 0} member
+                                                {(batch.counts?.interns ?? 0) === 1 ? "" : "s"}
+                                            </span>
+                                        </div>
+
+                                        <span className="font-inter text-sm font-semibold text-[#2563EB]">
+                                            Open verification →
+                                        </span>
+                                    </button>
+                                )
+                            })}
+                        </div>
+
+                        {total > batches.length && (
+                            <p className="font-inter text-xs text-[#98A2B3]">
+                                Showing the first {batches.length} of {total} batches.
+                            </p>
+                        )}
+                    </>
+                )}
+            </div>
+        </div>
+    )
+}
+
+/**
+ * `/hr/verification` — the HR's batch list; `/hr/verification/:batchId` —
+ * that batch's verification screen. Both are the same sidebar entry, and the
+ * id in the route means refresh / back / deep links never silently fall
+ * back to a different batch.
+ */
+const HrVerification = () => {
+    const { batchId } = useParams<{ batchId: string }>()
+    // Keyed by batch id: switching batches remounts the screen, so its
+    // queue, pagination and loading state reset with the batch instead of
+    // another batch's requests briefly rendering under the new header.
+    return batchId ? <VerificationScreen key={batchId} batchId={batchId} /> : <BatchPicker />
 }
 
 export default HrVerification

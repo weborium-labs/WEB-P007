@@ -15,7 +15,7 @@ import { gsap } from 'gsap';
 
 import { UsersIcon } from '../ui/icons';
 import { useAuthStore } from '../../store/auth.store';
-import { LogOut, User2, VerifiedIcon } from 'lucide-react';
+import { BellIcon, LandmarkIcon, LogOut, Send, User2, VerifiedIcon } from 'lucide-react';
 
 /* -------------------------------------------------------------------------- */
 /*  Constants                                                                  */
@@ -117,12 +117,6 @@ const CollapseIcon = (p: IconProps) => (
     {...p}
   />
 );
-const DrawerIcon = (p: IconProps) => (
-  <StrokeIcon
-    d="M9 3V21M5 3H19C20.1046 3 21 3.89543 21 5V19C21 20.1046 20.1046 21 19 21H5C3.89543 21 3 20.1046 3 19V5C3 3.89543 3.89543 3 5 3Z"
-    {...p}
-  />
-);
 const MoreIcon = (p: IconProps) => (
   <StrokeIcon
     d="M13 12C13 12.5523 12.5523 13 12 13C11.4477 13 11 12.5523 11 12C11 11.4477 11.4477 11 12 11C12.5523 11 13 11.4477 13 12ZM20 12C20 12.5523 19.5523 13 19 13C18.4477 13 18 12.5523 18 12C18 11.4477 18.4477 11 19 11C19.5523 11 20 11.4477 20 12ZM6 12C6 12.5523 5.55228 13 5 13C4.44772 13 4 12.5523 4 12C4 11.4477 4.44772 11 5 11C5.55228 11 6 11.4477 6 12Z"
@@ -216,17 +210,33 @@ interface NavItem {
 
 const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Dashboard', to: '/dashboard', icon: DashboardIcon },
-  { label: 'Cohort', to: '/batches-teams', icon: TeamsIcon },
+  { label: 'Cohort', to: '/cohort', icon: TeamsIcon },
   { label: 'Verification', to: '/hr/verification', icon: VerifiedIcon },
   { label: 'Chats', to: '/chats', icon: ChatsIcon },
   { label: 'Tasks', to: '/tasks', icon: TasksIcon },
   { label: 'Tickets', to: '/tickets', icon: TicketsIcon },
   { label: 'Profile', to: '/profile', icon: User2 },
+  { label: 'Notifications', to: '/notifications', icon: BellIcon },
   { label: 'Logout', to: '/logout', icon: LogOut },
 ];
 
 /** Rendered directly after "Dashboard" and only for admins. */
 const ADMIN_NAV_ITEMS: readonly NavItem[] = [{ label: 'Users', to: '/admin/users', icon: UsersIcon }];
+
+/** Rendered directly after "Dashboard" for the roles allowed on batch mutations. */
+const BATCH_NAV_ITEMS: readonly NavItem[] = [{ label: 'Batches', to: '/batches', icon: LandmarkIcon }];
+
+/**
+ * Rendered right after "Batches" for HR — the notification composer over the
+ * sender's own batch scope (whole batch, one team, or one person).
+ */
+const HR_NAV_ITEMS: readonly NavItem[] = [{ label: 'Notify', to: '/hr/notify', icon: Send }];
+
+/**
+ * Rendered right after "Batches" for admins — the same composer over every
+ * batch and team in the system (the server scopes it, not the UI).
+ */
+const ADMIN_NOTIFY_NAV_ITEMS: readonly NavItem[] = [{ label: 'Notify', to: '/admin/notify', icon: Send }];
 
 /* -------------------------------------------------------------------------- */
 /*  Components                                                                 */
@@ -293,11 +303,17 @@ export default function Sidebar() {
   const isDesktop = useIsDesktop();
   const role = useAuthStore((s) => s.user?.role);
 
-  /** Admins get the user directory right after their dashboard entry. */
+  /** Admins get the user directory and admins/HR get batches, right after their dashboard entry. */
   const navItems = useMemo(() => {
-    if (role !== 'ADMIN') return NAV_ITEMS;
-    const [dashboard, ...rest] = NAV_ITEMS;
-    return [dashboard, ...ADMIN_NAV_ITEMS, ...rest];
+    if (role === 'ADMIN') {
+      const [dashboard, ...rest] = NAV_ITEMS;
+      return [dashboard, ...ADMIN_NAV_ITEMS, ...BATCH_NAV_ITEMS, ...ADMIN_NOTIFY_NAV_ITEMS, ...rest];
+    }
+    if (role === 'HR') {
+      const [dashboard, ...rest] = NAV_ITEMS;
+      return [dashboard, ...BATCH_NAV_ITEMS, ...HR_NAV_ITEMS, ...rest];
+    }
+    return NAV_ITEMS;
   }, [role]);
 
   /** Desktop view: expanded (labels) vs. collapsed (icon rail). Persisted. */
@@ -545,7 +561,7 @@ export default function Sidebar() {
       </aside>
 
       {/* Bottom-right drawer button (lg+ only) — toggles the collapsed rail */}
-      <button
+      {/* <button
         type="button"
         onClick={toggleCollapsed}
         aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
@@ -559,7 +575,7 @@ export default function Sidebar() {
         className={`fixed z-[60] hidden h-12 w-12 items-center justify-center rounded-full border border-grey-50 bg-surface text-ink shadow-lg outline-none transition-[transform,background-color] duration-200 ${HOVER_BG} focus-visible:ring-2 focus-visible:ring-ink/30 active:scale-95 motion-reduce:transition-none lg:flex`}
       >
         <DrawerIcon className="h-6 w-6" />
-      </button>
+      </button> */}
     </>
   );
 }

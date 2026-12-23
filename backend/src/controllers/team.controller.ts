@@ -12,16 +12,21 @@ import type {
   UpdateTeamInput,
 } from '../validators/team.validator.js';
 
-import type { UserRole } from '../services/team.service.js';
-
+/**
+ * Caller identity resolved by `authenticate` (`req.auth` on every request).
+ *
+ * The previous implementation read `req.user`, which is only ever populated
+ * by passport on the OAuth callback routes — on team routes it was always
+ * undefined, so every handler here threw 401 before reaching the service.
+ */
 function getRequester(req: Parameters<RequestHandler>[0]) {
-  const user = req.user as { id?: string; role?: UserRole } | undefined;
-  if (!user?.id || !user?.role) {
+  const auth = req.auth;
+  if (!auth?.userId || !auth?.role) {
     throw new ApiError(401, 'Authentication required.');
   }
   return {
-    id: user.id,
-    role: user.role,
+    id: auth.userId,
+    role: auth.role,
   };
 }
 
@@ -39,6 +44,12 @@ export const getAllTeams: RequestHandler = asyncHandler(async (req, res) => {
   const result = await teamService.getAllTeams(query, requester);
 
   return res.status(200).json(new ApiResponse(200, result, 'Teams fetched successfully.'));
+});
+
+export const listGroupManagers: RequestHandler = asyncHandler(async (_req, res) => {
+  const managers = await teamService.listGroupManagers();
+
+  return res.status(200).json(new ApiResponse(200, managers, 'Group Managers fetched successfully.'));
 });
 
 export const getTeamById: RequestHandler = asyncHandler(async (req, res) => {

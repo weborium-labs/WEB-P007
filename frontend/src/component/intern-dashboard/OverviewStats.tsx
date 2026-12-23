@@ -3,7 +3,7 @@ import OverviewCard from './OverviewCard';
 
 export default function OverviewStats({ stats }: { stats: readonly OverviewStat[] }) {
   return (
-    <section aria-label="Overview" className="flex flex-wrap items-center gap-6">
+    <section aria-label="Overview" className="flex flex-wrap items-center gap-6 text-nowrap">
       {stats.map((stat) => (
         <OverviewCard key={stat.id} stat={stat} />
       ))}
