@@ -47,6 +47,14 @@ const envSchema = z
     // AES-256-GCM key for encrypting persisted access tokens.
     // Must be 32 random bytes, base64-encoded (openssl rand -base64 32).
     ACCESS_TOKEN_ENCRYPTION_KEY: z.string().min(1),
+    PAYLOAD_ENCRYPTION_KEY: z
+      .string()
+      .length(64, 'PAYLOAD_ENCRYPTION_KEY must be a 64-char hex string (32 bytes).')
+      .optional(),
+    ENABLE_PAYLOAD_ENCRYPTION: z
+      .enum(['true', 'false'])
+      .optional()
+      .default('false'),
   })
   .superRefine((values, ctx) => {
 
