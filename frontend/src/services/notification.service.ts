@@ -1,6 +1,14 @@
 import { apiClient } from "../api/apiClient";
 import { fetchEventSource } from "@microsoft/fetch-event-source";
 import { getAccessToken } from "./auth.service";
+import {
+    bulkNotificationResultSchema,
+    sendBulkNotificationSchema,
+} from "../types/notification.types";
+import type {
+    BulkNotificationResult,
+    SendBulkNotificationPayload,
+} from "../types/notification.types";
 
 export const fetchNotifications = (page = 1, limit = 10, isRead?: boolean) =>
     apiClient.get(`/notifications`, {
@@ -12,6 +20,32 @@ export const markNotificationRead = (id: string) =>
 
 export const deleteNotification = (id: string) =>
     apiClient.delete(`/notifications/${id}`);
+
+/** Envelope produced by the backend's `ApiResponse`. */
+interface ApiEnvelope<T> {
+    data: T;
+}
+
+/**
+ * POST /notifications/bulk — send to an entire batch, one team, or a single
+ * user, all scoped to the caller on the server (an HR can only reach users
+ * inside their assigned batches, team or no team).
+ *
+ * The payload is validated with the mirrored schema first, so an invalid
+ * request never reaches the network; the response summary is parsed the same
+ * way before a component sees it.
+ */
+export async function sendBulkNotification(
+    payload: SendBulkNotificationPayload,
+): Promise<BulkNotificationResult> {
+    // An empty/whitespace-only link means "no link" (the field is optional on
+    // the server), so it is dropped before validation instead of failing it.
+    const { link, ...rest } = payload;
+    const normalized = link && link.trim() ? payload : rest;
+    const body = sendBulkNotificationSchema.parse(normalized);
+    const { data } = await apiClient.post<ApiEnvelope<unknown>>("/notifications/bulk", body);
+    return bulkNotificationResultSchema.parse(data.data);
+}
 
 
 export type StreamNotification = {

@@ -27,7 +27,7 @@ import {
 import type { DocumentType } from '../validators/document.validator.js';
 import type { AuthContext } from '../types/express.js';
 
-const UPLOAD_URL_EXPIRY = 300;
+    const UPLOAD_URL_EXPIRY = 300;
 const DOWNLOAD_URL_EXPIRY = 60;
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
 

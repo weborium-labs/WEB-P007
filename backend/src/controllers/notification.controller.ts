@@ -6,6 +6,7 @@ import { getValidated } from '../middlewares/validate.middleware.js';
 import * as notificationService from '../services/notification.service.js';
 
 import type {
+    CreateBulkNotificationInput,
     CreateNotificationInput,
     ListNotificationsQuery,
     NotificationIdParams,
@@ -55,10 +56,15 @@ export const streamNotifications: RequestHandler = (req, res) => {
  */
 export const createNotification: RequestHandler = asyncHandler(
     async (req, res) => {
+        const actor = getAuth(req);
+
         const input =
             getValidated<CreateNotificationInput>(req, 'body');
 
-        const data = await notificationService.createNotification(input);
+        const data = await notificationService.createNotification(
+            actor,
+            input,
+        );
 
         return res
             .status(201)
@@ -71,6 +77,37 @@ export const createNotification: RequestHandler = asyncHandler(
             );
     },
 );
+
+
+/**
+ * POST /notifications/bulk
+ *
+ * Creates notifications for all eligible interns in a batch or team.
+ */
+export const createBulkNotifications: RequestHandler = asyncHandler(
+    async (req, res) => {
+        const actor = getAuth(req);
+
+        const input =
+            getValidated<CreateBulkNotificationInput>(req, 'body');
+
+        const data = await notificationService.createBulkNotifications(
+            actor,
+            input,
+        );
+
+        return res
+            .status(201)
+            .json(
+                new ApiResponse(
+                    201,
+                    data,
+                    'Bulk notifications created successfully.',
+                ),
+            );
+    },
+);
+
 
 /**
  * GET /notifications

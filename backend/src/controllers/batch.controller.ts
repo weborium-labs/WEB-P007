@@ -11,6 +11,7 @@ import type {
   BatchIdParams,
   CreateBatchInput,
   ListBatchesQuery,
+  ListHrCandidatesQuery,
   UpdateBatchInput,
 } from '../validators/batch.validator.js';
 import { prisma } from '../lib/prisma.js';
@@ -89,6 +90,23 @@ export const setBatchHr: RequestHandler = asyncHandler(async (req, res) => {
   }
 
   return res.status(200).json(new ApiResponse(200, data, 'Batch HR owners updated successfully.'));
+});
+
+export const listHrCandidates: RequestHandler = asyncHandler(async (req, res) => {
+  const query = getValidated<ListHrCandidatesQuery>(req, 'query');
+  const data = await batchService.listHrCandidates(query);
+
+  return res.status(200).json(new ApiResponse(200, data, 'HR candidates fetched successfully.'));
+});
+
+export const listBatchInterns: RequestHandler = asyncHandler(async (req, res) => {
+  const data = await batchService.listBatchInterns(batchIdOf(req));
+
+  if (!data) {
+    throw new ApiError(404, 'Batch not found.');
+  }
+
+  return res.status(200).json(new ApiResponse(200, data, 'Batch interns fetched successfully.'));
 });
 
 export const getBatchCode: RequestHandler = asyncHandler(async (req, res) => {

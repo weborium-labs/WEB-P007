@@ -17,7 +17,7 @@ router.use('/auth', authRoutes);
 
 router.use('/batch', batchRoutes);
 
-router.use('/intern', internRoutes)
+router.use('/intern', internRoutes);
 
 router.use('/teams', teamRoutes);
 

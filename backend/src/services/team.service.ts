@@ -136,6 +136,16 @@ function assertCanManageTeam(
 }
 
 // ==========================================
+// LIST ASSIGNABLE GROUP MANAGERS (HR / ADMIN)
+// ==========================================
+export const listGroupManagers = async () =>
+  prisma.user.findMany({
+    where: { role: 'GPM', activeStatus: true },
+    select: userSafeSelect,
+    orderBy: { username: 'asc' },
+  });
+
+// ==========================================
 // CREATE TEAM (HR, ADMIN, or GPM)
 // ==========================================
 export const createTeam = async (input: CreateTeamInput, requester: RequesterContext) => {
@@ -356,10 +366,10 @@ export const updateTeam = async (teamId: string, input: UpdateTeamInput, request
       ...(resolvedGpmId !== undefined ? { gpmId: resolvedGpmId } : {}),
       ...(validManagerIds !== undefined
         ? {
-            groupManagers: {
-              set: validManagerIds.map((id) => ({ id })),
-            },
-          }
+          groupManagers: {
+            set: validManagerIds.map((id) => ({ id })),
+          },
+        }
         : {}),
     },
     include: teamInclude,

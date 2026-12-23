@@ -6,6 +6,7 @@ import {
   deleteTeam,
   getAllTeams,
   getTeamById,
+  listGroupManagers,
   removeInternsFromTeam,
   updateTeam,
 } from '../controllers/team.controller.js';
@@ -28,6 +29,10 @@ router.use(authenticate);
 
 // List & view teams
 router.get('/', validate(listTeamsSchema), getAllTeams);
+
+// Must stay above `/:teamId`, or "group-managers" is parsed as a team id.
+router.get('/group-managers', authorize('HR', 'ADMIN'), listGroupManagers);
+
 router.get('/:teamId', validate(teamIdParamSchema), getTeamById);
 
 // Create team (HR, ADMIN, or GPM)
