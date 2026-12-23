@@ -1,23 +1,30 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
 import { useAuthStore, type AuthUser } from '../store/auth.store';
+import { decryptApiResponse , encryptApiRequest } from '../lib/crypto';
 
-/**
- * Normalized error shape every caller receives from `apiClient`.
- *
- * `code` and `field` come straight from the backend's structured `errors`
- * array (e.g. `{ code: "USERNAME_TAKEN", field: "username" }`) so components
- * can branch on meaning instead of matching message strings.
- */
+const ENC_KEY = import.meta.env.VITE_PAYLOAD_ENCRYPTION_KEY as string | undefined;
+
+const isEncryptedEnvelope = (
+  data: unknown,
+): data is { encrypted: true; payload: { iv: string; tag: string; data: string } } => {
+  if (!data || typeof data !== 'object') return false;
+  const candidate = data as Record<string, unknown>;
+  if (candidate.encrypted !== true || !candidate.payload || typeof candidate.payload !== 'object') {
+    return false;
+  }
+  const payload = candidate.payload as Record<string, unknown>;
+  return (
+    typeof payload.iv === 'string' &&
+    typeof payload.tag === 'string' &&
+    typeof payload.data === 'string'
+  );
+};
+
 export interface ApiClientError {
   status?: number;
   message: string;
   code?: string;
   field?: string;
-  /**
-   * Account email attached to a structured error (e.g. `EMAIL_NOT_VERIFIED`
-   * after a correct-password login), so flows that verify against email can
-   * proceed even when the user signed in with a username.
-   */
   email?: string;
 }
 
@@ -29,7 +36,6 @@ interface BackendErrorEntry {
   email?: unknown;
 }
 
-/** Application codes are SCREAMING_SNAKE_CASE; Zod issue codes are lower_snake. */
 const APP_CODE_PATTERN = /^[A-Z][A-Z0-9_]*$/;
 
 const pickStructuredError = (errors: unknown): BackendErrorEntry | undefined => {
@@ -52,32 +58,31 @@ export const apiClient = axios.create({
   },
 });
 
-apiClient.interceptors.request.use((config: InternalAxiosRequestConfig) => {
+apiClient.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
   const token = useAuthStore.getState().accessToken;
   if (token && config.headers) {
     config.headers.Authorization = `Bearer ${token}`;
   }
+
+  // Encrypt outgoing JSON bodies (skip FormData and already-encrypted retries)
+  if (
+    ENC_KEY &&
+    config.data &&
+    typeof config.data === 'object' &&
+    !(config.data instanceof FormData) &&
+    !isEncryptedEnvelope(config.data)
+  ) {
+    config.data = await encryptApiRequest(config.data, ENC_KEY);
+  }
+
   return config;
 });
 
-/**
- * Refresh result shared by the interceptor and the bootstrap flow.
- * `user` is returned by the backend whenever it can resolve it.
- */
 interface RefreshResult {
   accessToken: string;
   user?: AuthUser;
 }
 
-/**
- * Single-flight refresh.
- *
- * Several 401s can land in the same tick (parallel GETs after an access
- * token expires). They must share ONE `POST /auth/refresh` round-trip —
- * the backend rotates the refresh token on every refresh, so issuing
- * concurrent rotations from the same browser is exactly the race the
- * server's grace window exists to absorb, and it is avoidable here.
- */
 let refreshInFlight: Promise<RefreshResult> | null = null;
 
 const performRefresh = (): Promise<RefreshResult> => {
@@ -103,17 +108,30 @@ const performRefresh = (): Promise<RefreshResult> => {
   return refreshInFlight;
 };
 
-/** Explicit refresh used by `AuthInitializer` (shared with the interceptor). */
 export const refreshSession = (): Promise<RefreshResult> => performRefresh();
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  async (response) => {
+    if (ENC_KEY && isEncryptedEnvelope(response.data)) {
+      response.data = await decryptApiResponse(response.data.payload, ENC_KEY);
+    }
+    return response;
+  },
   async (
     error: AxiosError<{
       message?: string;
       errors?: unknown;
     }>,
   ) => {
+    // Decrypt encrypted error payloads BEFORE checking errors / message
+    if (ENC_KEY && error.response && isEncryptedEnvelope(error.response.data)) {
+      try {
+        error.response.data = await decryptApiResponse(error.response.data.payload, ENC_KEY);
+      } catch {
+        // Leave original response data if decryption fails (e.g. key mismatch)
+      }
+    }
+
     const originalRequest = error.config as InternalAxiosRequestConfig & {
       _retry?: boolean;
     };
@@ -124,8 +142,6 @@ apiClient.interceptors.response.use(
       !originalRequest._retry &&
       !originalRequest.url?.includes('/auth/login') &&
       !originalRequest.url?.includes('/auth/refresh') &&
-      // The bootstrap call handles its own refresh fallback explicitly —
-      // an auto-refresh here would race with it on every page load.
       !originalRequest.url?.includes('/auth/access-token')
     ) {
       originalRequest._retry = true;
@@ -134,9 +150,6 @@ apiClient.interceptors.response.use(
         originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return apiClient(originalRequest);
       } catch (refreshError) {
-        // An HTTP status on the refresh itself means the session is really
-        // gone. A network failure (no status) must NOT sign the user out —
-        // the next request will simply retry.
         if ((refreshError as ApiClientError | undefined)?.status !== undefined) {
           useAuthStore.getState().clearAuth();
         }
@@ -146,7 +159,6 @@ apiClient.interceptors.response.use(
     const errors = error.response?.data?.errors;
     const structured = pickStructuredError(errors);
 
-    // Field-level validation message if present, else the top-level one.
     const fieldMessage = Array.isArray(errors) ? (errors[0] as BackendErrorEntry | undefined)?.message : undefined;
     const backendMessage =
       (typeof fieldMessage === 'string' ? fieldMessage : undefined) ||
@@ -164,10 +176,6 @@ apiClient.interceptors.response.use(
           : undefined;
     const email = typeof structured?.email === 'string' ? structured.email : undefined;
 
-    // Back-compat shim: the OTP screens branch on `code === "OTP_INVALID"`,
-    // but the backend reports OTP failures as plain 400s. Scope that legacy
-    // signal to the two OTP endpoints only — every other 400 keeps its real
-    // code (or none) instead of being mislabelled as an OTP failure.
     const url = originalRequest?.url ?? error.config?.url ?? '';
     const isOtpEndpoint = /\/auth\/(verify-otp|verify-reset-otp)$/.test(url);
     const code = structuredCode ?? (status === 400 && isOtpEndpoint ? 'OTP_INVALID' : undefined);

@@ -3,6 +3,7 @@ import cors from 'cors';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import passport from './config/passport.js';
+import { decryptRequest , encryptResponse } from './middlewares/crypto.middleware.js';
 import v1Router from './routes/v1.routes.js';
 import { requestContextMiddleware } from './middlewares/request-context.middleware.js';
 import { errorHandler } from './middlewares/error-handler.middleware.js';
@@ -64,7 +65,7 @@ app.get('/', (_req: Request, res: Response) => {
   return res.status(200).json(new ApiResponse(200, [], 'IMS by Weborium Labs running at port 5000'));
 });
 
-app.use('/api/v1', v1Router);
+app.use('/api/v1', decryptRequest, encryptResponse, v1Router);
 
 app.use((_req, _res, next) => {
   next(new ApiError(404, 'Route not found'));
